@@ -72,4 +72,52 @@ export class StorageService {
             throw new Error('Cloudinary delete failed');
         }
     }
+
+    uploadVideo(
+        filePath: string,
+        displayName: string,
+    ): Promise<UploadApiResponse> {
+        return this.cloudinary.uploader.upload(filePath, {
+            resource_type: 'video',
+            type: 'authenticated',
+            asset_folder: 'student-hub/reels',
+            display_name: displayName,
+        });
+    }
+
+    generateVideoUrl(publicId: string): string {
+        return this.cloudinary.url(publicId, {
+            resource_type: 'video',
+            type: 'authenticated',
+            sign_url: true,
+            secure: true,
+            format: 'mp4',
+        });
+    }
+
+    generateVideoThumbnailUrl(publicId: string): string {
+        return this.cloudinary.url(publicId, {
+            resource_type: 'video',
+            type: 'authenticated',
+            sign_url: true,
+            secure: true,
+            format: 'jpg',
+            start_offset: '0',
+        });
+    }
+
+    async deleteVideo(publicId: string): Promise<void> {
+        const result = await this.cloudinary.uploader.destroy(
+            publicId,
+            {
+                resource_type: 'video',
+                type: 'authenticated',
+                invalidate: true,
+            },
+        );
+
+        if (result.result !== 'ok' && result.result !== 'not found') {
+            throw new Error('Cloudinary delete failed');
+        }
+    }
 }

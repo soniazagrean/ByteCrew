@@ -122,3 +122,29 @@ model ChatMessage {
 
   @@index([conversationId, createdAt])
 }
+
+enum ReelStatus {
+  visible
+  removed
+}
+
+model Reel {
+  id       String  @id @default(uuid())
+  authorId String
+  caption  String?
+
+  videoKey          String
+  durationSeconds   Float
+  width             Int
+  height            Int
+  sizeBytes         Int
+  originalSizeBytes Int
+
+  status ReelStatus @default(visible)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, createdAt])
+  @@index([authorId])
+}
