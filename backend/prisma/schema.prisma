@@ -59,5 +59,20 @@ model User {
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
-  documents Document[]
+  documents     Document[]
+  refreshTokens RefreshToken[]
+}
+
+/// One row per issued refresh token, so logout and rotation can revoke it.
+/// Only a SHA-256 hash of the token is stored.
+model RefreshToken {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
 }
