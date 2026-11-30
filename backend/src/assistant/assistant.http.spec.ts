@@ -3,6 +3,8 @@ import { Test } from '@nestjs/testing';
 import * as request from 'supertest';
 import { bearerFor, FakeAuthModule } from '../auth/testing/fake-auth.module';
 import { AllExceptionsFilter } from '../common/filters/http-exception.filter';
+import { DatabaseModule } from '../database/database.module';
+import { PrismaService } from '../database/prisma.service';
 import { LlmService } from '../integrations/llm/llm.service';
 import { AssistantModule } from './assistant.module';
 import { MAX_MESSAGE_LENGTH, REFUSAL_REPLY } from './content-safety';
@@ -21,7 +23,9 @@ describe('POST /assistant/ask (HTTP)', () => {
 
   beforeAll(async () => {
     process.env.ASSISTANT_RATE_LIMIT_PER_MINUTE = '5';
-    const moduleRef = await Test.createTestingModule({ imports: [FakeAuthModule, AssistantModule] })
+    const moduleRef = await Test.createTestingModule({ imports: [FakeAuthModule, DatabaseModule, AssistantModule] })
+      .overrideProvider(PrismaService)
+      .useValue({})
       .overrideProvider(LlmService)
       .useValue(llm)
       .compile();
