@@ -1,4 +1,4 @@
-import { Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { ForbiddenException, Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { Reel, ReelStatus } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { rm } from 'fs/promises';
@@ -8,6 +8,10 @@ import { ListReelsDto } from './dto/list-reels.dto';
 import { PaginatedReelsDto, ReelResponseDto } from './dto/reel-response.dto';
 import { TranscodingService } from './transcoding.service';
 import { ValidatedVideoFile } from './upload/reel-upload.constants';
+
+const WITH_COMMENT_COUNT = { _count: { select: { comments: true } } } as const;
+
+type ReelWithCount = Reel & { _count: { comments: number } };
 
 @Injectable()
 export class ReelsService {
@@ -38,6 +42,7 @@ export class ReelsService {
             sizeBytes: compressed.sizeBytes,
             originalSizeBytes: file.sizeBytes,
           },
+          include: WITH_COMMENT_COUNT,
         });
         return this.toResponse(reel);
       } catch (error) {
@@ -57,6 +62,7 @@ export class ReelsService {
       where: { status: ReelStatus.visible },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: limit + 1,
+      include: WITH_COMMENT_COUNT,
       ...(query.cursor && { cursor: { id: query.cursor }, skip: 1 }),
     });
     const items = rows.slice(0, limit);
@@ -67,11 +73,36 @@ export class ReelsService {
   }
 
   async findOne(id: string): Promise<ReelResponseDto> {
-    const reel = await this.prisma.reel.findFirst({ where: { id, status: ReelStatus.visible } });
+    const reel = await this.prisma.reel.findFirst({
+      where: { id, status: ReelStatus.visible },
+      include: WITH_COMMENT_COUNT,
+    });
     if (!reel) {
       throw new NotFoundException('Reel not found.');
     }
     return this.toResponse(reel);
+  }
+
+  async remove(id: string, userId: string): Promise<void> {
+    const reel = await this.prisma.reel.findUnique({ where: { id } });
+    if (!reel || reel.status === ReelStatus.removed) {
+      throw new NotFoundException('Reel not found.');
+    }
+    if (reel.authorId !== userId) {
+      throw new ForbiddenException('You can only delete your own reels.');
+    }
+
+    try {
+      await this.storage.deleteVideo(reel.videoKey);
+    } catch (error) {
+      this.logger.error(`Could not delete video ${reel.videoKey}: ${error instanceof Error ? error.message : String(error)}`);
+      throw new ServiceUnavailableException('Video storage is temporarily unavailable. Please try again later.');
+    }
+
+    const { count } = await this.prisma.reel.deleteMany({ where: { id, authorId: userId } });
+    if (count === 0) {
+      throw new NotFoundException('Reel not found.');
+    }
   }
 
   private async store(path: string): Promise<string> {
@@ -96,7 +127,7 @@ export class ReelsService {
     }
   }
 
-  private toResponse(reel: Reel): ReelResponseDto {
+  private toResponse(reel: ReelWithCount): ReelResponseDto {
     return {
       id: reel.id,
       authorId: reel.authorId,
@@ -107,6 +138,7 @@ export class ReelsService {
       height: reel.height,
       sizeBytes: reel.sizeBytes,
       originalSizeBytes: reel.originalSizeBytes,
+      commentCount: reel._count.comments,
       createdAt: reel.createdAt,
     };
   }

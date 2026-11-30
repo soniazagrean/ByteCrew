@@ -125,7 +125,25 @@ model ChatMessage {
 
 enum ReelStatus {
   visible
+  hidden
   removed
+}
+
+enum ReelReportReason {
+  spam
+  harassment
+  hate_speech
+  nudity
+  violence
+  self_harm
+  misinformation
+  copyright
+  other
+}
+
+enum ReelReportStatus {
+  open
+  resolved
 }
 
 model Reel {
@@ -140,11 +158,46 @@ model Reel {
   sizeBytes         Int
   originalSizeBytes Int
 
-  status ReelStatus @default(visible)
+  status      ReelStatus @default(visible)
+  reportCount Int        @default(0)
+  flaggedAt   DateTime?
+
+  comments ReelComment[]
+  reports  ReelReport[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([status, createdAt])
   @@index([authorId])
+  @@index([flaggedAt])
+}
+
+model ReelComment {
+  id       String @id @default(uuid())
+  reelId   String
+  reel     Reel   @relation(fields: [reelId], references: [id], onDelete: Cascade)
+  authorId String
+  body     String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([reelId, createdAt])
+  @@index([authorId])
+}
+
+model ReelReport {
+  id         String           @id @default(uuid())
+  reelId     String
+  reel       Reel             @relation(fields: [reelId], references: [id], onDelete: Cascade)
+  reporterId String
+  reason     ReelReportReason
+  details    String?
+  status     ReelReportStatus @default(open)
+
+  createdAt DateTime @default(now())
+
+  @@unique([reelId, reporterId])
+  @@index([status, createdAt])
 }
