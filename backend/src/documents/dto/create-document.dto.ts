@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
+    ArrayMaxSize,
     IsArray,
     IsInt,
     IsNotEmpty,
@@ -12,11 +13,14 @@ import {
     MinLength,
 } from 'class-validator';
 
+const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+
 export class CreateDocumentDto {
     @ApiProperty({
         description: 'Titlul documentului / cursului',
         example: 'EDP - Examen Sesiune Iarna 2026',
     })
+    @Transform(trim)
     @IsString()
     @IsNotEmpty()
     @MinLength(3)
@@ -27,6 +31,7 @@ export class CreateDocumentDto {
         description: 'Numele materiei / cursului',
         example: 'Ecuatii cu Derivate Partiale',
     })
+    @Transform(trim)
     @IsString()
     @IsNotEmpty()
     @MinLength(2)
@@ -57,6 +62,7 @@ export class CreateDocumentDto {
         description: 'Specializarea / profilul academic',
         example: 'Matematica Informatica',
     })
+    @Transform(trim)
     @IsString()
     @IsNotEmpty()
     @MinLength(2)
@@ -81,6 +87,8 @@ export class CreateDocumentDto {
         return value;
     })
     @IsArray()
+    @ArrayMaxSize(8)
     @IsString({ each: true })
+    @MaxLength(30, { each: true })
     tags?: string[];
 }

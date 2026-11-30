@@ -20,16 +20,30 @@ import {
 describe('POST /documents/upload (e2e)', () => {
   let app: INestApplication;
   const antivirus = { scan: jest.fn() };
-  const storage = { uploadDocument: jest.fn() };
+  const storage = { uploadDocument: jest.fn(), deleteDocument: jest.fn() };
+  const prisma = { document: { create: jest.fn() } };
+  const METADATA = {
+    title: 'Subiecte Iarnă',
+    course: 'Programare Logică',
+    year: '2',
+    semester: '1',
+    specialization: 'Informatică (Română)',
+    tags: 'examen,barem',
+  };
   const PUBLIC_ID = 'cloudinary-public-id';
   const STORAGE_NAME = /^[0-9a-f-]{36}\.(pdf|docx)$/;
 
-  const post = () => request(app.getHttpServer()).post('/documents/upload');
+  const postRaw = () => request(app.getHttpServer()).post('/documents/upload');
+  const post = (metadata: Record<string, string> = METADATA) => {
+    const req = postRaw();
+    for (const [name, value] of Object.entries(metadata)) req.field(name, value);
+    return req;
+  };
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [DatabaseModule, DocumentsModule] })
       .overrideProvider(PrismaService)
-      .useValue({}) // the upload route never touches the database
+      .useValue(prisma)
       .overrideProvider(AntivirusService)
       .useValue(antivirus)
       .overrideProvider(StorageService)
@@ -47,13 +61,26 @@ describe('POST /documents/upload (e2e)', () => {
     jest.clearAllMocks();
     antivirus.scan.mockResolvedValue({ clean: true });
     storage.uploadDocument.mockResolvedValue({ public_id: PUBLIC_ID });
+    prisma.document.create.mockImplementation(async ({ data }) => ({
+      id: 'doc-id',
+      downloadCount: 0,
+      uploaderId: null,
+      createdAt: new Date(0),
+      ...data,
+    }));
   });
 
   describe('accepts', () => {
     it('a valid PDF -> 201', async () => {
       const res = await post().attach('file', SAMPLE_PDF, { filename: 'edp.pdf', contentType: PDF_MIME }).expect(201);
 
-      expect(res.body).toEqual({
+      expect(res.body).toMatchObject({
+        id: 'doc-id',
+        title: 'Subiecte Iarnă',
+        course: 'Programare Logică',
+        year: 2,
+        semester: 1,
+        tags: ['examen', 'barem'],
         fileKey: PUBLIC_ID,
         fileType: 'pdf',
         sizeBytes: SAMPLE_PDF.length,
@@ -121,9 +148,24 @@ describe('POST /documents/upload (e2e)', () => {
       await post().attach('document', SAMPLE_PDF, { filename: 'a.pdf', contentType: PDF_MIME }).expect(400);
     });
 
-    it('extra form fields next to the file', async () => {
-      await post()
-        .field('uploaderId', 'someone-else')
+    it('missing document details', async () => {
+      await postRaw().attach('file', SAMPLE_PDF, { filename: 'a.pdf', contentType: PDF_MIME }).expect(400);
+    });
+
+    it.each([
+      ['a blank title', { title: '   ' }],
+      ['a year out of range', { year: '9' }],
+      ['too many tags', { tags: '1,2,3,4,5,6,7,8,9' }],
+    ])('%s', async (_case, override) => {
+      await post({ ...METADATA, ...override })
+        .attach('file', SAMPLE_PDF, { filename: 'a.pdf', contentType: PDF_MIME })
+        .expect(400);
+    });
+
+    it('a client-supplied uploaderId', async () => {
+      // Takes the place of "tags", so the request stays within the field-count limit.
+      const { title, course, year, semester, specialization } = METADATA;
+      await post({ title, course, year, semester, specialization, uploaderId: 'someone-else' })
         .attach('file', SAMPLE_PDF, { filename: 'a.pdf', contentType: PDF_MIME })
         .expect(400);
     });

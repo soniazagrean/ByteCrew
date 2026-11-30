@@ -18,7 +18,7 @@ export interface UploadModalProps {
 }
 
 const SUGGESTED_TAGS = ['examen', 'practic', 'curs', 'laborator', 'rezolvari', 'restanta', 'barem'];
-const MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024; // 25 MB
+const MAX_FILE_SIZE_BYTES = 20 * 1024 * 1024; // DOCUMENTS_MAX_UPLOAD_MB
 
 export function UploadModal({ isOpen = true, onClose, defaultFilters }: UploadModalProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -64,14 +64,14 @@ export function UploadModal({ isOpen = true, onClose, defaultFilters }: UploadMo
       return;
     }
     if (selected.size > MAX_FILE_SIZE_BYTES) {
-      setError('Fișierul depășește limita maximă de 25 MB.');
+      setError('Fișierul depășește limita maximă de 20 MB.');
       return;
     }
 
     setFile(selected);
     if (!title) {
       const nameWithoutExt = selected.name.replace(/\.[^/.]+$/, '');
-      setTitle(nameWithoutExt);
+      setTitle(nameWithoutExt.slice(0, 150));
     }
   };
 
@@ -169,8 +169,13 @@ export function UploadModal({ isOpen = true, onClose, defaultFilters }: UploadMo
       setTimeout(() => {
         handleClose();
       }, 1100);
-    } catch {
-      setError('A apărut o eroare la încărcare. Încearcă din nou.');
+    } catch (uploadError) {
+      resetProgress();
+      setError(
+        uploadError instanceof Error
+          ? uploadError.message
+          : 'A apărut o eroare la încărcare. Încearcă din nou.'
+      );
     }
   };
 
@@ -245,7 +250,7 @@ export function UploadModal({ isOpen = true, onClose, defaultFilters }: UploadMo
               <p className="text-sm font-medium text-slate-800">
                 Trage fișierul aici sau <span className="text-indigo-600 underline">alege din calculator</span>
               </p>
-              <p className="mt-1 text-xs text-slate-500">Doar PDF sau DOCX (maxim 25 MB)</p>
+              <p className="mt-1 text-xs text-slate-500">Doar PDF sau DOCX (maxim 20 MB)</p>
             </div>
           ) : (
             <div className="flex items-center justify-between rounded-xl border border-indigo-200 bg-indigo-50/50 p-3.5">
@@ -280,6 +285,7 @@ export function UploadModal({ isOpen = true, onClose, defaultFilters }: UploadMo
             <input
               type="text"
               value={title}
+              maxLength={150}
               onChange={(e) => setTitle(e.target.value)}
               disabled={isPending}
               placeholder="ex: Subiecte Examen Sesiune Iarnă + Barem"
@@ -364,6 +370,7 @@ export function UploadModal({ isOpen = true, onClose, defaultFilters }: UploadMo
               type="text"
               list="fmi-courses-list"
               value={course}
+              maxLength={100}
               onChange={(e) => setCourse(e.target.value)}
               disabled={isPending}
               placeholder={
@@ -410,6 +417,7 @@ export function UploadModal({ isOpen = true, onClose, defaultFilters }: UploadMo
               <input
                 type="text"
                 value={tagInput}
+                maxLength={30}
                 onChange={(e) => setTagInput(e.target.value)}
                 onKeyDown={handleTagKeyDown}
                 disabled={isPending}

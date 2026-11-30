@@ -6,7 +6,8 @@ export const documentUploadOptions: MulterOptions = {
   limits: {
     fileSize: DOCUMENT_MAX_UPLOAD_BYTES,
     files: 1,
-    fields: 0,
+    fields: 6, // title, course, year, semester, specialization, tags
+    fieldSize: 2048,
   },
   fileFilter: (_req, file, callback) => {
     const ext = getDocumentExtension(file.originalname);
