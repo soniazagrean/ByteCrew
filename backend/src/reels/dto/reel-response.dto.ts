@@ -31,6 +31,9 @@ export class ReelResponseDto {
   @ApiProperty({ description: 'Size of the uploaded file in bytes, before compression' })
   originalSizeBytes!: number;
 
+  @ApiProperty({ example: 3 })
+  commentCount!: number;
+
   @ApiProperty()
   createdAt!: Date;
 }

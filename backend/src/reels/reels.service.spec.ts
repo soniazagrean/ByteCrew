@@ -12,7 +12,7 @@ import { ValidatedVideoFile } from './upload/reel-upload.constants';
 
 const AUTHOR = 'a1a1a1a1-0000-4000-8000-000000000001';
 
-function reel(overrides: Partial<Reel> = {}): Reel {
+function reel(overrides: Partial<Reel> = {}): Reel & { _count: { comments: number } } {
   return {
     id: 'r0000000-0000-4000-8000-000000000001',
     authorId: AUTHOR,
@@ -24,8 +24,11 @@ function reel(overrides: Partial<Reel> = {}): Reel {
     sizeBytes: 1000,
     originalSizeBytes: 5000,
     status: 'visible',
+    reportCount: 0,
+    flaggedAt: null,
     createdAt: new Date('2026-11-30T10:00:00Z'),
     updatedAt: new Date('2026-11-30T10:00:00Z'),
+    _count: { comments: 3 },
     ...overrides,
   };
 }
@@ -85,6 +88,7 @@ describe('ReelsService', () => {
           sizeBytes: 1000,
           originalSizeBytes: 5000,
         },
+        include: { _count: { select: { comments: true } } },
       });
       expect(result).toMatchObject({
         authorId: AUTHOR,
@@ -93,8 +97,10 @@ describe('ReelsService', () => {
         thumbnailUrl: 'https://cdn/video/reel-key.jpg',
         width: 720,
         height: 1280,
+        commentCount: 3,
       });
       expect(result).not.toHaveProperty('videoKey');
+      expect(result).not.toHaveProperty('reportCount');
     });
 
     it('deletes the uploaded and the compressed file afterwards', async () => {
