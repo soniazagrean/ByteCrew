@@ -13,6 +13,7 @@ const payload = {
 
 /** Replaces XMLHttpRequest with one that answers every request the same way. */
 function stubXhr(status: number, responseText = '') {
+  const sent: FormData[] = [];
   vi.stubGlobal(
     'XMLHttpRequest',
     class {
@@ -22,19 +23,31 @@ function stubXhr(status: number, responseText = '') {
       onload?: () => void;
       onerror?: () => void;
       open() {}
-      send() {
+      send(body: FormData) {
+        sent.push(body);
         queueMicrotask(() => (status === 0 ? this.onerror?.() : this.onload?.()));
       }
     },
   );
+  return sent;
 }
 
 describe('documentsApi.uploadDocument', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('returns the document when the server accepts the file', async () => {
-    stubXhr(201, JSON.stringify({ fileKey: 'key', fileType: 'pdf', sizeBytes: 8 }));
-    await expect(documentsApi.uploadDocument(payload)).resolves.toMatchObject({ fileKey: 'key' });
+  it('sends the details with the file and returns the saved document', async () => {
+    const saved = { id: 'server-id', title: 'Title', fileKey: 'key' };
+    const sent = stubXhr(201, JSON.stringify(saved));
+
+    await expect(documentsApi.uploadDocument({ ...payload, tags: ['a', 'b'] })).resolves.toEqual(saved);
+    expect(Object.fromEntries(sent[0])).toMatchObject({
+      title: 'Title',
+      course: 'Course',
+      year: '1',
+      semester: '1',
+      specialization: 'Spec',
+      tags: 'a,b',
+    });
   });
 
   it('rejects with the server reason when the file is refused', async () => {

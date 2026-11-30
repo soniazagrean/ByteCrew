@@ -257,11 +257,7 @@ export const documentsApi = {
   ): Promise<AcademicDocument> {
     // Apel către POST /documents/upload (Multipart + Cloudinary + Antivirus).
     // Orice eșec este propagat: un fișier respins nu trebuie afișat ca încărcat.
-    const uploadedMeta = await new Promise<{
-      fileKey: string;
-      fileType: 'pdf' | 'docx';
-      sizeBytes: number;
-    }>((resolve, reject) => {
+    const saved = await new Promise<AcademicDocument>((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       xhr.open('POST', `${API_BASE_URL}/documents/upload`);
 
@@ -282,29 +278,18 @@ export const documentsApi = {
       xhr.onerror = () => reject(new Error('Nu s-a putut contacta serverul. Încearcă din nou.'));
 
       const formData = new FormData();
+      formData.append('title', payload.title.trim());
+      formData.append('course', payload.course.trim());
+      formData.append('year', String(payload.year));
+      formData.append('semester', String(payload.semester));
+      formData.append('specialization', payload.specialization);
+      formData.append('tags', payload.tags.join(','));
       formData.append('file', payload.file);
       xhr.send(formData);
     });
 
-    const newDoc: AcademicDocument = {
-      id: crypto.randomUUID(),
-      title: payload.title.trim(),
-      course: payload.course.trim(),
-      year: payload.year,
-      semester: payload.semester,
-      specialization: payload.specialization,
-      tags: payload.tags,
-      fileKey: uploadedMeta.fileKey,
-      fileType: uploadedMeta.fileType,
-      sizeBytes: uploadedMeta.sizeBytes,
-      downloadCount: 0,
-      uploaderId: 'current-student',
-      createdAt: new Date().toISOString(),
-    };
-
-    uploadedFilesStore.set(newDoc.id, payload.file);
-    mockDocuments = [newDoc, ...mockDocuments];
-    return newDoc;
+    uploadedFilesStore.set(saved.id, payload.file);
+    return saved;
   },
 
   async downloadDocument(doc: AcademicDocument): Promise<AcademicDocument> {

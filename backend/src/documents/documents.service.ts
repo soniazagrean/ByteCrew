@@ -4,10 +4,10 @@ import { randomUUID } from 'crypto';
 import { PrismaService } from '../database/prisma.service';
 import { AntivirusService } from '../integrations/antivirus/antivirus.service';
 import { StorageService } from '../storage/storage.service';
+import { CreateDocumentDto } from './dto/create-document.dto';
 import { DocumentResponseDto } from './dto/document-response.dto';
 import { PaginatedDocumentsDto } from './dto/paginated-documents.dto';
 import { DocumentSortBy, SearchDocumentsDto } from './dto/search-documents.dto';
-import { UploadedFileResponseDto } from './dto/uploaded-file-response.dto';
 import { ValidatedDocumentFile } from './upload/upload.constants';
 
 function toDocumentResponseDto(document: Document): DocumentResponseDto {
@@ -38,7 +38,7 @@ export class DocumentsService {
     private readonly prisma: PrismaService,
   ) {}
 
-  async upload(file: ValidatedDocumentFile): Promise<UploadedFileResponseDto> {
+  async upload(file: ValidatedDocumentFile, metadata: CreateDocumentDto): Promise<DocumentResponseDto> {
     const scan = await this.antivirus.scan(file.buffer);
     if (!scan.clean) {
       this.logger.warn(`Rejected infected upload: ${scan.signature} (${file.sizeBytes} bytes, .${file.ext})`);
@@ -48,7 +48,34 @@ export class DocumentsService {
     // Never use the client-supplied filename: store under a server-generated name.
     const uploaded = await this.storage.uploadDocument(file.buffer, `${randomUUID()}.${file.ext}`);
 
-    return { fileKey: uploaded.public_id, fileType: file.ext, sizeBytes: file.sizeBytes };
+    try {
+      const document = await this.prisma.document.create({
+        data: {
+          title: metadata.title,
+          course: metadata.course,
+          year: metadata.year,
+          semester: metadata.semester,
+          specialization: metadata.specialization,
+          tags: metadata.tags ?? [],
+          fileKey: uploaded.public_id,
+          fileType: file.ext,
+          sizeBytes: file.sizeBytes,
+        },
+      });
+      return toDocumentResponseDto(document);
+    } catch (error) {
+      await this.removeOrphanedFile(uploaded.public_id);
+      throw error;
+    }
+  }
+
+  /** Best effort: a failed cleanup is logged and must not hide the original error. */
+  private async removeOrphanedFile(fileKey: string): Promise<void> {
+    try {
+      await this.storage.deleteDocument(fileKey);
+    } catch (error) {
+      this.logger.error(`Could not delete orphaned file ${fileKey}: ${String(error)}`);
+    }
   }
 
   async search(query: SearchDocumentsDto): Promise<PaginatedDocumentsDto> {

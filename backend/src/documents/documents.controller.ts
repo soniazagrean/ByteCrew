@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Get,
   HttpCode,
@@ -15,9 +16,10 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { DocumentsService } from './documents.service';
+import { CreateDocumentDto } from './dto/create-document.dto';
+import { DocumentResponseDto } from './dto/document-response.dto';
 import { PaginatedDocumentsDto } from './dto/paginated-documents.dto';
 import { SearchDocumentsDto } from './dto/search-documents.dto';
-import { UploadedFileResponseDto } from './dto/uploaded-file-response.dto';
 import { DocumentFilePipe } from './upload/document-file.pipe';
 import { DOCUMENT_FILE_FIELD, ValidatedDocumentFile } from './upload/upload.constants';
 import { documentUploadOptions } from './upload/upload.options';
@@ -42,7 +44,11 @@ export class DocumentsController {
   @HttpCode(HttpStatus.CREATED)
   @ApiConsumes('multipart/form-data')
   @UseInterceptors(FileInterceptor(DOCUMENT_FILE_FIELD, documentUploadOptions))
-  upload(@UploadedFile(DocumentFilePipe) file: ValidatedDocumentFile): Promise<UploadedFileResponseDto> {
-    return this.documentsService.upload(file);
+  upload(
+    @UploadedFile(DocumentFilePipe) file: ValidatedDocumentFile,
+    @Body(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
+    metadata: CreateDocumentDto,
+  ): Promise<DocumentResponseDto> {
+    return this.documentsService.upload(file, metadata);
   }
 }
