@@ -76,3 +76,49 @@ model RefreshToken {
 
   @@index([userId])
 }
+
+enum ChatRole {
+  user
+  assistant
+}
+
+enum ChatMessageStatus {
+  complete
+  incomplete
+  refused
+}
+
+model ChatConversation {
+  id     String  @id @default(uuid())
+  userId String
+  title  String?
+
+  faculty        String?
+  specialization String?
+  studyYear      Int?
+  course         String?
+
+  messages ChatMessage[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, updatedAt])
+}
+
+model ChatMessage {
+  id             String           @id @default(uuid())
+  conversationId String
+  conversation   ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  role    ChatRole
+  content String
+  status  ChatMessageStatus @default(complete)
+
+  inputTokens  Int?
+  outputTokens Int?
+
+  createdAt DateTime @default(now())
+
+  @@index([conversationId, createdAt])
+}
