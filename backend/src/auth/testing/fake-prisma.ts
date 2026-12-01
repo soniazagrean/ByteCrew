@@ -31,6 +31,7 @@ export function createFakePrisma() {
           role: 'student',
           emailVerifiedAt: null,
           studyYear: null,
+          faculty: data.faculty ?? null,
           specialization: null,
           createdAt: now,
           updatedAt: now,
