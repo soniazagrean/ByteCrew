@@ -61,6 +61,7 @@ model User {
 
   documents     Document[]
   refreshTokens RefreshToken[]
+  gpaSemesters  GpaSemester[]
 }
 
 /// One row per issued refresh token, so logout and rotation can revoke it.
@@ -75,4 +76,24 @@ model RefreshToken {
   createdAt DateTime  @default(now())
 
   @@index([userId])
+}
+
+/// A saved GPA calculation for one semester of one study year (BYT-95).
+/// At most one per user, study year and semester; saving again replaces it.
+model GpaSemester {
+  id            String   @id @default(uuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  studyYear     Int
+  semester      Int
+  /// Rows of the grade table: [{ course?, grade, ects }]
+  entries       Json
+  /// Weighted average of the rows, null when no row is filled in
+  gpa           Float?
+  totalCredits  Float
+  earnedCredits Float
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([userId, studyYear, semester])
 }

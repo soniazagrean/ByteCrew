@@ -26,7 +26,8 @@ describe('gpaApi.calculate', () => {
 
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toMatch(/\/gpa\/calculate$/);
-    expect(init).toMatchObject({ method: 'POST', headers: { 'Content-Type': 'application/json' } });
+    expect(init.method).toBe('POST');
+    expect(new Headers(init.headers).get('Content-Type')).toBe('application/json');
     expect(JSON.parse(init.body)).toEqual({ entries });
   });
 
@@ -50,5 +51,77 @@ describe('gpaApi.calculate', () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
 
     await expect(gpaApi.calculate([])).rejects.toMatchObject({ status: 0, message: 'Could not reach the server.' });
+  });
+});
+
+describe('gpaApi saved semesters', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const authHeader = (init: RequestInit) => new Headers(init.headers).get('Authorization');
+
+  it('getOverview sends the access token', async () => {
+    const overview = { semesters: [], years: [], overall: { gpa: null, totalCredits: 0, earnedCredits: 0 } };
+    const fetchMock = stubFetch(200, overview);
+
+    await expect(gpaApi.getOverview('token-1')).resolves.toEqual(overview);
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toMatch(/\/gpa\/semesters$/);
+    expect(authHeader(init)).toBe('Bearer token-1');
+  });
+
+  it('saveSemester PUTs the rows to /gpa/semesters/:year/:semester', async () => {
+    const fetchMock = stubFetch(200, { studyYear: 2, semester: 1 });
+    const entries = [{ course: 'Algebră', grade: 9, ects: 5 }];
+
+    await gpaApi.saveSemester('token-1', 2, 1, entries);
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toMatch(/\/gpa\/semesters\/2\/1$/);
+    expect(init.method).toBe('PUT');
+    expect(authHeader(init)).toBe('Bearer token-1');
+    expect(JSON.parse(init.body)).toEqual({ entries });
+  });
+
+  it('deleteSemester accepts an empty 204 response', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(gpaApi.deleteSemester('token-1', 2, 1)).resolves.toBeUndefined();
+    expect(fetchMock.mock.calls[0][1].method).toBe('DELETE');
+  });
+
+  it('turns a 401 into a GpaApiError', async () => {
+    stubFetch(401, { statusCode: 401, message: 'Invalid or expired access token.' });
+
+    await expect(gpaApi.getOverview('expired')).rejects.toMatchObject({
+      status: 401,
+      message: 'Invalid or expired access token.',
+    });
+  });
+
+  it.each([
+    [{ studyYear: 2, semester: 1 }, /\/gpa\/semesters\/2\/1\/export\?format=pdf$/],
+    [{ studyYear: 2 }, /\/gpa\/years\/2\/export\?format=pdf$/],
+    [{}, /\/gpa\/export\?format=pdf$/],
+  ])('fetchExport %o calls the right URL and returns the file', async (target, expectedUrl) => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response('%PDF-1.7', {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/pdf',
+          'Content-Disposition': 'attachment; filename="media-anul-2.pdf"',
+        },
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { blob, fileName } = await gpaApi.fetchExport('token-1', target, 'pdf');
+
+    expect(fetchMock.mock.calls[0][0]).toMatch(expectedUrl);
+    expect(fileName).toBe('media-anul-2.pdf');
+    expect(await blob.text()).toBe('%PDF-1.7');
   });
 });
