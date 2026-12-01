@@ -54,6 +54,7 @@ model User {
   passwordHash    String
   role            UserRole  @default(student)
   emailVerifiedAt DateTime?
+  faculty         String?
   studyYear       Int?
   specialization  String?
   createdAt       DateTime  @default(now())
