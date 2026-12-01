@@ -59,8 +59,10 @@ model User {
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
-  documents     Document[]
-  refreshTokens RefreshToken[]
+  documents      Document[]
+  refreshTokens  RefreshToken[]
+  expenses       Expense[]
+  monthlyBudgets MonthlyBudget[]
 }
 
 /// One row per issued refresh token, so logout and rotation can revoke it.
@@ -200,4 +202,36 @@ model ReelReport {
 
   @@unique([reelId, reporterId])
   @@index([status, createdAt])
+}
+
+model Expense {
+  id     String @id @default(uuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  amount          Decimal  @db.Decimal(12, 2)
+  category        String
+  date            DateTime @db.Date
+  note            String?
+  receiptImageUrl String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, date])
+}
+
+model MonthlyBudget {
+  id     String @id @default(uuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  month       Int
+  year        Int
+  limitAmount Decimal @db.Decimal(12, 2)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, year, month])
 }
