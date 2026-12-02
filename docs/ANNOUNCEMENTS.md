@@ -164,4 +164,147 @@ and notifications are outside the current ticket.
 Automated access rules should be reviewed before enabling
 periodic scraping.
 
-The paginated announcements REST API is handled in BYT-102.
+The paginated announcements REST API is documented below.
+
+---
+
+# Announcements REST API
+
+Implemented in BYT-102.
+
+## Authentication
+
+The endpoint requires a valid JWT access token.
+
+Authorization: Bearer <accessToken>
+
+See AUTH.md for authentication details.
+
+## Endpoint
+
+GET /announcements
+
+Returns a paginated list of stored announcements.
+
+## Query parameters
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| page | integer | 1 | Page number, between 1 and 100000 |
+| limit | integer | 10 | Results per page, between 1 and 100 |
+| keyword | string | - | Search title and description |
+| faculty | string | - | Exact faculty match, case-insensitive |
+| dateFrom | YYYY-MM-DD | - | Minimum publication date |
+| dateTo | YYYY-MM-DD | - | Maximum publication date |
+
+All parameters are optional.
+
+Keyword matching is case-insensitive but not necessarily
+accent-insensitive.
+
+Keyword and faculty values are trimmed.
+
+Date boundaries are inclusive.
+
+Filters can be combined.
+
+## Request examples
+
+GET /announcements
+
+GET /announcements?page=2&limit=10
+
+GET /announcements?keyword=Hackathon
+
+GET /announcements?faculty=FMI
+
+GET /announcements?dateFrom=2026-11-01&dateTo=2026-12-02
+
+GET /announcements?faculty=FMI&keyword=Hackathon&limit=5
+
+## Example response
+
+```json
+{
+  "data": [
+    {
+      "id": "announcement-id",
+      "title": "Hermes Hackathon 2026",
+      "description": "Programming competition",
+      "url": "https://www.cs.ubbcluj.ro/hermes-hackathon-2026/",
+      "faculty": "FMI",
+      "source": "ubb-fmi-students",
+      "imageUrl": null,
+      "publishedAt": "2026-11-28"
+    }
+  ],
+  "pagination": {
+    "page": 1,
+    "limit": 10,
+    "total": 1,
+    "totalPages": 1,
+    "hasNextPage": false,
+    "hasPreviousPage": false
+  }
+}
+```
+
+## Pagination behavior
+
+Results are ordered by publication date descending,
+with ID as a deterministic secondary ordering field.
+
+Pages outside the available range return an empty data
+array while preserving pagination metadata.
+
+Searches without matches return total and totalPages
+equal to zero.
+
+The database count and page results are obtained using
+a Repeatable Read transaction.
+
+## Validation
+
+- Page and limit must be positive integers within their bounds.
+- Keyword length must not exceed 200 characters.
+- Faculty length must not exceed 100 characters.
+- Dates must use valid YYYY-MM-DD calendar dates.
+- dateFrom must not be later than dateTo.
+- Unknown query parameters are rejected.
+
+## HTTP status codes
+
+- 200: Successful request.
+- 400: Invalid query parameters or date interval.
+- 401: Missing, invalid or expired access token.
+
+## Frontend integration
+
+Shared TypeScript contracts are available in:
+
+frontend/types/announcement.ts
+
+- Announcement
+- AnnouncementQuery
+- AnnouncementPagination
+- PaginatedAnnouncementsResponse
+
+The frontend should reset the current page to 1 when
+filters change.
+
+## Manual verification
+
+Verified against 30 real announcements imported from
+the FMI website.
+
+- 16 functional HTTP checks passed.
+- 11 validation and authentication checks passed.
+- No overlapping announcements between the first two pages.
+
+## Scope
+
+The endpoint reads previously scraped announcements from
+PostgreSQL. It does not trigger live scraping requests.
+
+Bookmarks, notifications, automatic scraping schedules
+and frontend UI are outside BYT-102.
