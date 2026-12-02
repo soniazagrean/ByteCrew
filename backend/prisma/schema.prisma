@@ -274,3 +274,35 @@ model Announcement {
   @@index([faculty, publishedAt])
   @@index([publishedAt])
 }
+
+// --- BYT-10: Discounts ---
+enum DiscountCategory {
+  FOOD
+  TECH
+  TRANSPORT
+  ENTERTAINMENT
+  BOOKS
+  FITNESS
+  SERVICES
+  OTHER
+}
+
+model Discount {
+  id          String           @id @default(uuid())
+  title       String
+  partner     String
+  category    DiscountCategory
+  percentage  Int              // 1 - 100
+  promoCode   String?          @map("promo_code")
+  location    String?
+  expiresAt   DateTime         @map("expires_at")
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+
+  @@index([category])
+  @@index([expiresAt])
+  @@index([partner])
+  @@map("discounts")
+}
+
+
