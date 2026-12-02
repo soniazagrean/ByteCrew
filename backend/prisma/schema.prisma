@@ -256,3 +256,21 @@ model GpaSemester {
 
   @@unique([userId, studyYear, semester])
 }
+
+model Announcement {
+  id          String   @id @default(uuid())
+  title       String
+  description String?
+  url         String   @unique
+  faculty     String
+  source      String
+  imageUrl    String?
+  publishedAt DateTime @db.Date
+  contentHash String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([faculty, publishedAt])
+  @@index([publishedAt])
+}
