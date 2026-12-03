@@ -25,3 +25,4 @@ CREATE INDEX "discounts_expires_at_idx" ON "discounts"("expires_at");
 
 -- CreateIndex
 CREATE INDEX "discounts_partner_idx" ON "discounts"("partner");
+CREATE INDEX "discounts_partner_idx" ON "discounts"("partner");
