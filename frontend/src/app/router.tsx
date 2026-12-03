@@ -6,6 +6,7 @@ import { BudgetDashboardPage } from '../budget';
 import { AnnouncementsFeedPage } from '../announcements';
 import { DiscountsDirectoryPage } from '../discounts';
 import { LoginPage, SignUpPage, ProfilePage, useAuth } from '../auth';
+import { EventsBoardPage } from '../events';
 
 function TopNavBar() {
   const { user, isAuthenticated, logout } = useAuth();
@@ -68,6 +69,18 @@ function TopNavBar() {
             }
           >
             Anunțuri
+          </NavLink>
+          <NavLink
+              to="/events"
+              className={({ isActive }) =>
+                  `rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                      isActive
+                          ? 'bg-indigo-50 text-indigo-700'
+                          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  }`
+              }
+          >
+            Evenimente
           </NavLink>
           <NavLink
             to="/discounts"
@@ -170,6 +183,7 @@ export function AppRouter() {
           <Route path="/budget" element={<BudgetDashboardPage />} />
           <Route path="/announcements" element={<AnnouncementsFeedPage />} />
           <Route path="/discounts" element={<DiscountsDirectoryPage />} />
+          <Route path="/events" element={<EventsBoardPage />} />
         </Routes>
       </div>
     </BrowserRouter>
