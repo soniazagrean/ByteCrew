@@ -4,7 +4,7 @@ import { DocumentCatalogPage } from '../documents';
 import { GpaCalculatorPage } from '../gpa';
 import { BudgetDashboardPage } from '../budget';
 import { AnnouncementsFeedPage } from '../announcements';
-import { LoginPage, SignUpPage, useAuth } from '../auth';
+import { LoginPage, SignUpPage, ProfilePage, useAuth } from '../auth';
 
 function TopNavBar() {
   const { user, isAuthenticated, logout } = useAuth();
@@ -73,7 +73,17 @@ function TopNavBar() {
         <div className="flex items-center gap-2">
           {isAuthenticated && user ? (
             <>
-              <span className="hidden items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-medium text-slate-700 sm:inline-flex">
+              <NavLink
+                to="/profile"
+                title="Configurează profilul academic"
+                className={({ isActive }) =>
+                  `inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
+                    isActive
+                      ? 'bg-indigo-50 text-indigo-700'
+                      : 'bg-slate-100 text-slate-700 hover:bg-indigo-50 hover:text-indigo-700'
+                  }`
+                }
+              >
                 <svg
                   className="h-4 w-4 text-indigo-600"
                   viewBox="0 0 24 24"
@@ -86,8 +96,8 @@ function TopNavBar() {
                   <circle cx="12" cy="8" r="4" />
                   <path d="M20 21a8 8 0 0 0-16 0" />
                 </svg>
-                {user.email.split('@')[0]}
-              </span>
+                <span>{user.email.split('@')[0]}</span>
+              </NavLink>
               <button
                 type="button"
                 onClick={logout}
@@ -141,6 +151,7 @@ export function AppRouter() {
           <Route path="/" element={<Navigate to="/documents" replace />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignUpPage />} />
+          <Route path="/profile" element={<ProfilePage />} />
           <Route path="/documents" element={<DocumentCatalogPage />} />
           <Route path="/gpa" element={<GpaCalculatorPage />} />
           <Route path="/budget" element={<BudgetDashboardPage />} />
