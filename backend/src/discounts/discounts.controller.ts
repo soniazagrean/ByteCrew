@@ -11,6 +11,7 @@ import {
     Query,
     UseGuards,
 } from '@nestjs/common';
+import { UserRole } from '@prisma/client';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../common/decorators/roles.decorator';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
@@ -39,7 +40,7 @@ export class DiscountsController {
 
     @Post()
     @UseGuards(JwtAuthGuard, RolesGuard)
-    @Roles('ADMIN')
+    @Roles(UserRole.admin)
     @ApiBearerAuth()
     @ApiOperation({ summary: 'Create a discount (Admin only)' })
     create(@Body() dto: CreateDiscountDto) {
@@ -48,7 +49,7 @@ export class DiscountsController {
 
     @Patch(':id')
     @UseGuards(JwtAuthGuard, RolesGuard)
-    @Roles('ADMIN')
+    @Roles(UserRole.admin)
     @ApiBearerAuth()
     @ApiOperation({ summary: 'Update a discount (Admin only)' })
     update(@Param('id') id: string, @Body() dto: UpdateDiscountDto) {
@@ -57,7 +58,7 @@ export class DiscountsController {
 
     @Delete(':id')
     @UseGuards(JwtAuthGuard, RolesGuard)
-    @Roles('ADMIN')
+    @Roles(UserRole.admin)
     @HttpCode(HttpStatus.NO_CONTENT)
     @ApiBearerAuth()
     @ApiOperation({ summary: 'Delete a discount (Admin only)' })
