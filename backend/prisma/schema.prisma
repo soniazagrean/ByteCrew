@@ -319,6 +319,8 @@ model NotificationPreference {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("notification_preferences")
+}
+
 enum EventType {
   EVENT
   HACKATHON
