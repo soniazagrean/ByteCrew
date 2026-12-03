@@ -276,6 +276,35 @@ model Announcement {
   @@index([publishedAt])
 }
 
+enum DiscountCategory {
+  FOOD
+  TECH
+  TRANSPORT
+  ENTERTAINMENT
+  BOOKS
+  FITNESS
+  SERVICES
+  OTHER
+}
+
+model Discount {
+  id         String           @id @default(uuid())
+  title      String
+  partner    String
+  category   DiscountCategory
+  percentage Int
+  promoCode  String?          @map("promo_code")
+  location   String?
+  expiresAt  DateTime         @map("expires_at")
+  createdAt  DateTime         @default(now()) @map("created_at")
+  updatedAt  DateTime         @updatedAt @map("updated_at")
+
+  @@index([category])
+  @@index([expiresAt])
+  @@index([partner])
+  @@map("discounts")
+}
+
 enum EventType {
   EVENT
   HACKATHON
