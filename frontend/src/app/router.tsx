@@ -4,6 +4,7 @@ import { DocumentCatalogPage } from '../documents';
 import { GpaCalculatorPage } from '../gpa';
 import { BudgetDashboardPage } from '../budget';
 import { AnnouncementsFeedPage } from '../announcements';
+import { DiscountsDirectoryPage } from '../discounts';
 import { LoginPage, SignUpPage, ProfilePage, useAuth } from '../auth';
 
 function TopNavBar() {
@@ -67,6 +68,18 @@ function TopNavBar() {
             }
           >
             Anunțuri
+          </NavLink>
+          <NavLink
+            to="/discounts"
+            className={({ isActive }) =>
+              `rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                isActive
+                  ? 'bg-indigo-50 text-indigo-700'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              }`
+            }
+          >
+            Reduceri
           </NavLink>
         </nav>
 
@@ -156,6 +169,7 @@ export function AppRouter() {
           <Route path="/gpa" element={<GpaCalculatorPage />} />
           <Route path="/budget" element={<BudgetDashboardPage />} />
           <Route path="/announcements" element={<AnnouncementsFeedPage />} />
+          <Route path="/discounts" element={<DiscountsDirectoryPage />} />
         </Routes>
       </div>
     </BrowserRouter>
