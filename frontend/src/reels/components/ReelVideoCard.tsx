@@ -1,0 +1,202 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { CampusReel } from '../api/reels.api';
+
+export interface ReelVideoCardProps {
+    reel: CampusReel;
+    isActive: boolean;
+    isMuted: boolean;
+    onToggleMute: () => void;
+    onOpenComments?: (reel: CampusReel) => void;
+}
+
+export function ReelVideoCard({
+                                  reel,
+                                  isActive,
+                                  isMuted,
+                                  onToggleMute,
+                                  onOpenComments,
+                              }: ReelVideoCardProps) {
+    const videoRef = useRef<HTMLVideoElement | null>(null);
+    const [isPausedByUser, setIsPausedByUser] = useState(false);
+    const [progress, setProgress] = useState(0);
+
+    useEffect(() => {
+        const video = videoRef.current;
+        if (!video) return;
+
+        if (isActive) {
+            setIsPausedByUser(false);
+            video.currentTime = 0;
+            const playPromise = video.play();
+            if (playPromise !== undefined) {
+                playPromise.catch(() => {
+                    // Browser autoplay policy fallback: asigură muted și reîncearcă
+                    video.muted = true;
+                    void video.play().catch(() => {
+                        setIsPausedByUser(true);
+                    });
+                });
+            }
+        } else {
+            video.pause();
+            setIsPausedByUser(false);
+        }
+    }, [isActive]);
+
+    useEffect(() => {
+        if (videoRef.current) {
+            videoRef.current.muted = isMuted;
+        }
+    }, [isMuted]);
+
+    const handleTogglePlay = () => {
+        const video = videoRef.current;
+        if (!video) return;
+        if (video.paused) {
+            void video.play();
+            setIsPausedByUser(false);
+        } else {
+            video.pause();
+            setIsPausedByUser(true);
+        }
+    };
+
+    const handleTimeUpdate = () => {
+        const video = videoRef.current;
+        if (!video || !video.duration) return;
+        setProgress((video.currentTime / video.duration) * 100);
+    };
+
+    const formattedDate = new Date(reel.createdAt).toLocaleDateString('ro-RO', {
+        day: 'numeric',
+        month: 'short',
+    });
+
+    return (
+        <div className="relative flex h-full w-full snap-start snap-always items-center justify-center bg-black select-none">
+            <video
+                ref={videoRef}
+                src={reel.videoUrl}
+                poster={reel.thumbnailUrl || undefined}
+                playsInline
+                loop
+                muted={isMuted}
+                preload="metadata"
+                onClick={handleTogglePlay}
+                onTimeUpdate={handleTimeUpdate}
+                className="h-full w-full cursor-pointer object-cover"
+            />
+
+            {/* Gradient superior și inferior pentru lizibilitate */}
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/60 to-transparent" />
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-black/85 via-black/40 to-transparent" />
+
+            {/* Indicator central când videoclipul este pus pe pauză */}
+            {isPausedByUser && (
+                <button
+                    type="button"
+                    onClick={handleTogglePlay}
+                    aria-label="Redă videoclipul"
+                    className="absolute flex h-16 w-16 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-xs transition-transform hover:scale-105"
+                >
+                    <svg className="ml-1 h-8 w-8" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M8 5v14l11-7z" />
+                    </svg>
+                </button>
+            )}
+
+            {/* Acțiuni laterale dreapta (Sunet & Comentarii) */}
+            <div className="absolute right-3.5 bottom-24 z-10 flex flex-col items-center gap-4">
+                <button
+                    type="button"
+                    onClick={onToggleMute}
+                    aria-label={isMuted ? 'Activează sunetul' : 'Dezactivează sunetul'}
+                    className="flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-md transition-colors hover:bg-white/25"
+                >
+                    {isMuted ? (
+                        <svg
+                            className="h-5 w-5"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            strokeWidth={2}
+                            stroke="currentColor"
+                        >
+                            <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                d="M17.25 9.75 19.5 12m0 0 2.25 2.25M19.5 12l2.25-2.25M19.5 12l-2.25 2.25m-10.5-6 4.72-4.72a.75.75 0 0 1 1.28.53v15.88a.75.75 0 0 1-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.009 9.009 0 0 1 2.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75Z"
+                            />
+                        </svg>
+                    ) : (
+                        <svg
+                            className="h-5 w-5"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            strokeWidth={2}
+                            stroke="currentColor"
+                        >
+                            <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                d="M19.114 5.636a9 9 0 0 1 0 12.728M16.463 8.288a5.25 5.25 0 0 1 0 7.424M6.75 8.25l4.72-4.72a.75.75 0 0 1 1.28.53v15.88a.75.75 0 0 1-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.009 9.009 0 0 1 2.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75Z"
+                            />
+                        </svg>
+                    )}
+                </button>
+
+                <button
+                    type="button"
+                    onClick={() => onOpenComments?.(reel)}
+                    aria-label="Comentarii"
+                    className="flex flex-col items-center gap-1 text-white"
+                >
+          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white/15 backdrop-blur-md transition-colors hover:bg-white/25">
+            <svg
+                className="h-5 w-5"
+                fill="none"
+                viewBox="0 0 24 24"
+                strokeWidth={2}
+                stroke="currentColor"
+            >
+              <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M12 20.25c4.97 0 9-3.694 9-8.25s-4.03-8.25-9-8.25S3 7.444 3 12c0 2.104.859 4.023 2.273 5.48.432.447.74 1.04.586 1.641a4.483 4.483 0 0 1-.923 1.785A5.969 5.969 0 0 0 6 21c1.282 0 2.47-.402 3.445-1.087.81.22 1.668.337 2.555.337Z"
+              />
+            </svg>
+          </span>
+                    <span className="text-[11px] font-semibold">{reel.commentCount}</span>
+                </button>
+            </div>
+
+            {/* Detalii autor & descriere în partea de jos */}
+            <div className="pointer-events-none absolute right-16 bottom-6 left-4 z-10 text-white">
+                <div className="mb-1.5 flex items-center gap-2">
+          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-indigo-600 text-xs font-bold">
+            @
+          </span>
+                    <span className="text-xs font-semibold tracking-wide">
+            {reel.authorId.slice(0, 14)}
+          </span>
+                    <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-medium backdrop-blur-xs">
+            {Math.round(reel.durationSeconds)}s • {formattedDate}
+          </span>
+                </div>
+
+                {reel.caption && (
+                    <p className="line-clamp-3 text-sm leading-snug text-white/95">
+                        {reel.caption}
+                    </p>
+                )}
+            </div>
+
+            {/* Bară de progres fină jos */}
+            <div className="absolute inset-x-0 bottom-0 z-20 h-1 bg-white/20">
+                <div
+                    className="h-full bg-indigo-500 transition-[width] duration-150"
+                    style={{ width: `${Math.min(100, Math.max(0, progress))}%` }}
+                />
+            </div>
+        </div>
+    );
+}
