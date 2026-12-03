@@ -8,6 +8,7 @@ import { DiscountsDirectoryPage } from '../discounts';
 import { LoginPage, SignUpPage, ProfilePage, useAuth } from '../auth';
 import { EventsBoardPage } from '../events';
 import { ChatPage } from '../assistant';
+import { ReelsPlayerPage } from '../reels';
 
 function TopNavBar() {
   const { user, isAuthenticated, logout } = useAuth();
@@ -107,6 +108,18 @@ function TopNavBar() {
           >
             Asistent AI
           </NavLink>
+          <NavLink
+              to="/reels"
+              className={({ isActive }) =>
+                  `rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                      isActive
+                          ? 'bg-indigo-50 text-indigo-700'
+                          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  }`
+              }
+          >
+            Reels
+          </NavLink>
         </nav>
 
         <div className="flex items-center gap-2">
@@ -198,6 +211,7 @@ export function AppRouter() {
           <Route path="/discounts" element={<DiscountsDirectoryPage />} />
           <Route path="/events" element={<EventsBoardPage />} />
           <Route path="/assistant" element={<ChatPage />} />
+          <Route path="/reels" element={<ReelsPlayerPage />} />
         </Routes>
       </div>
     </BrowserRouter>
