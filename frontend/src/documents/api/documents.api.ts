@@ -1,6 +1,14 @@
-import { AcademicDocument } from '../../../types/document';
+import {
+  AcademicDocument,
+  DocumentReportRecord,
+  ReportDocumentPayload,
+} from '../../../types/document';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+
+const FAVORITES_STORAGE_KEY = 'bytecrew_favorite_document_ids_v1';
+const RATINGS_STORAGE_KEY = 'bytecrew_document_ratings_v1';
+const REPORTS_STORAGE_KEY = 'bytecrew_document_reports_v1';
 
 export interface DocumentFilters {
   search?: string;
@@ -20,11 +28,67 @@ export interface UploadDocumentPayload {
   tags: string[];
 }
 
+interface StoredRatingMap {
+  [documentId: string]: {
+    userRating: number;
+    baseAverage: number;
+    baseCount: number;
+  };
+}
+
+function getAuthHeaders(): Record<string, string> {
+  const token =
+    typeof window !== 'undefined'
+      ? localStorage.getItem('access_token') || localStorage.getItem('token')
+      : null;
+  return token
+    ? { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }
+    : { 'Content-Type': 'application/json' };
+}
+
+function readFavoriteIds(): string[] {
+  try {
+    const raw = localStorage.getItem(FAVORITES_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeFavoriteIds(ids: string[]): void {
+  localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(Array.from(new Set(ids))));
+}
+
+function readRatingsMap(): StoredRatingMap {
+  try {
+    const raw = localStorage.getItem(RATINGS_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeRatingsMap(map: StoredRatingMap): void {
+  localStorage.setItem(RATINGS_STORAGE_KEY, JSON.stringify(map));
+}
+
+function readReports(): DocumentReportRecord[] {
+  try {
+    const raw = localStorage.getItem(REPORTS_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeReports(reports: DocumentReportRecord[]): void {
+  localStorage.setItem(REPORTS_STORAGE_KEY, JSON.stringify(reports));
+}
+
 // Stocare locală în memorie pentru modul offline/demo (când backend-ul nu rulează)
 const uploadedFilesStore = new Map<string, File>();
 
 function createValidDummyPdfBlob(doc: AcademicDocument): Blob {
-  // Eliminăm diacriticele pentru fontul standard PDF Helvetica (WinAnsi)
   const cleanText = (str: string) =>
     str
       .normalize('NFD')
@@ -104,6 +168,8 @@ let mockDocuments: AcademicDocument[] = [
     downloadCount: 189,
     uploaderId: 'stud-fmi-101',
     createdAt: '2026-06-15T10:30:00Z',
+    averageRating: 4.8,
+    ratingCount: 24,
   },
   {
     id: '11111111-1111-4111-8111-111111111102',
@@ -119,6 +185,8 @@ let mockDocuments: AcademicDocument[] = [
     downloadCount: 142,
     uploaderId: 'stud-fmi-204',
     createdAt: '2026-01-20T14:15:00Z',
+    averageRating: 4.6,
+    ratingCount: 17,
   },
   {
     id: '11111111-1111-4111-8111-111111111103',
@@ -134,6 +202,8 @@ let mockDocuments: AcademicDocument[] = [
     downloadCount: 231,
     uploaderId: 'stud-fmi-089',
     createdAt: '2026-01-28T09:00:00Z',
+    averageRating: 4.9,
+    ratingCount: 31,
   },
   {
     id: '11111111-1111-4111-8111-111111111104',
@@ -149,6 +219,8 @@ let mockDocuments: AcademicDocument[] = [
     downloadCount: 114,
     uploaderId: 'stud-fmi-312',
     createdAt: '2026-05-30T16:45:00Z',
+    averageRating: 4.5,
+    ratingCount: 12,
   },
   {
     id: '11111111-1111-4111-8111-111111111105',
@@ -164,6 +236,8 @@ let mockDocuments: AcademicDocument[] = [
     downloadCount: 97,
     uploaderId: 'stud-fmi-155',
     createdAt: '2026-02-04T11:20:00Z',
+    averageRating: 4.7,
+    ratingCount: 15,
   },
   {
     id: '11111111-1111-4111-8111-111111111106',
@@ -179,33 +253,69 @@ let mockDocuments: AcademicDocument[] = [
     downloadCount: 164,
     uploaderId: null,
     createdAt: '2026-09-02T08:10:00Z',
+    averageRating: 4.4,
+    ratingCount: 9,
   },
 ];
 
+function enrichDocumentState(doc: AcademicDocument): AcademicDocument {
+  const favoriteIds = readFavoriteIds();
+  const ratingsMap = readRatingsMap();
+  const savedRating = ratingsMap[doc.id];
+
+  const baseAverage = doc.averageRating ?? 0;
+  const baseCount = doc.ratingCount ?? 0;
+
+  if (!savedRating) {
+    return {
+      ...doc,
+      isFavorite: doc.isFavorite ?? favoriteIds.includes(doc.id),
+      averageRating: baseAverage,
+      ratingCount: baseCount,
+      userRating: doc.userRating ?? null,
+    };
+  }
+
+  const newCount = baseCount + 1;
+  const newAverage = Number(
+    ((baseAverage * baseCount + savedRating.userRating) / newCount).toFixed(1)
+  );
+
+  return {
+    ...doc,
+    isFavorite: favoriteIds.includes(doc.id),
+    averageRating: newAverage,
+    ratingCount: newCount,
+    userRating: savedRating.userRating,
+  };
+}
+
 function filterMockDocuments(filters: DocumentFilters): AcademicDocument[] {
-  return mockDocuments.filter((doc) => {
-    if (filters.specialization && doc.specialization !== filters.specialization) return false;
-    if (filters.year !== '' && filters.year !== undefined && doc.year !== Number(filters.year)) {
-      return false;
-    }
-    if (
-      filters.semester !== '' &&
-      filters.semester !== undefined &&
-      doc.semester !== Number(filters.semester)
-    ) {
-      return false;
-    }
-    if (filters.fileType && doc.fileType !== filters.fileType) return false;
-    if (filters.search && filters.search.trim() !== '') {
-      const q = filters.search.toLowerCase().trim();
-      const matchesTitle = doc.title.toLowerCase().includes(q);
-      const matchesCourse = doc.course.toLowerCase().includes(q);
-      const matchesSpec = doc.specialization.toLowerCase().includes(q);
-      const matchesTags = doc.tags.some((t) => t.toLowerCase().includes(q));
-      if (!matchesTitle && !matchesCourse && !matchesSpec && !matchesTags) return false;
-    }
-    return true;
-  });
+  return mockDocuments
+    .filter((doc) => {
+      if (filters.specialization && doc.specialization !== filters.specialization) return false;
+      if (filters.year !== '' && filters.year !== undefined && doc.year !== Number(filters.year)) {
+        return false;
+      }
+      if (
+        filters.semester !== '' &&
+        filters.semester !== undefined &&
+        doc.semester !== Number(filters.semester)
+      ) {
+        return false;
+      }
+      if (filters.fileType && doc.fileType !== filters.fileType) return false;
+      if (filters.search && filters.search.trim() !== '') {
+        const q = filters.search.toLowerCase().trim();
+        const matchesTitle = doc.title.toLowerCase().includes(q);
+        const matchesCourse = doc.course.toLowerCase().includes(q);
+        const matchesSpec = doc.specialization.toLowerCase().includes(q);
+        const matchesTags = doc.tags.some((t) => t.toLowerCase().includes(q));
+        if (!matchesTitle && !matchesCourse && !matchesSpec && !matchesTags) return false;
+      }
+      return true;
+    })
+    .map(enrichDocumentState);
 }
 
 function uploadErrorMessage(status: number, responseText: string): string {
@@ -213,7 +323,7 @@ function uploadErrorMessage(status: number, responseText: string): string {
   try {
     reason = JSON.parse(responseText).message;
   } catch {
-    // răspuns non-JSON (ex. de la un proxy)
+    // răspuns non-JSON
   }
   const detail = Array.isArray(reason) ? reason.join(', ') : reason;
   return `Încărcarea a eșuat (${status})${typeof detail === 'string' ? `: ${detail}` : '.'}`;
@@ -227,36 +337,140 @@ export const documentsApi = {
     if (filters.year !== '' && filters.year !== undefined) params.set('year', String(filters.year));
 
     try {
-      const response = await fetch(`${API_BASE_URL}/documents?${params.toString()}`);
+      const response = await fetch(`${API_BASE_URL}/documents?${params.toString()}`, {
+        headers: getAuthHeaders(),
+      });
       if (!response.ok) throw new Error('Backend unavailable');
 
       const data: { items: AcademicDocument[] } = await response.json();
-      // Filtrăm local semestrul și tipul fișierului (deoarece SearchDocumentsDto are q, course, year, specialization)
-      return data.items.filter((doc) => {
-        if (
-          filters.semester !== '' &&
-          filters.semester !== undefined &&
-          doc.semester !== Number(filters.semester)
-        ) {
-          return false;
-        }
-        if (filters.fileType && doc.fileType !== filters.fileType) {
-          return false;
-        }
-        return true;
-      });
+      return data.items
+        .filter((doc) => {
+          if (
+            filters.semester !== '' &&
+            filters.semester !== undefined &&
+            doc.semester !== Number(filters.semester)
+          ) {
+            return false;
+          }
+          if (filters.fileType && doc.fileType !== filters.fileType) {
+            return false;
+          }
+          return true;
+        })
+        .map(enrichDocumentState);
     } catch {
-      // Fallback pe datele mock UBB FMI dacă serverul backend nu este pornit
       return filterMockDocuments(filters);
     }
+  },
+
+  async getFavoriteDocuments(): Promise<AcademicDocument[]> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/documents/favorites`, {
+        headers: getAuthHeaders(),
+      });
+      if (!response.ok) throw new Error('Favorites endpoint unavailable');
+      const items: AcademicDocument[] = await response.json();
+      return items.map((doc) => ({ ...enrichDocumentState(doc), isFavorite: true }));
+    } catch {
+      const favoriteIds = readFavoriteIds();
+      return mockDocuments
+        .filter((doc) => favoriteIds.includes(doc.id))
+        .map(enrichDocumentState);
+    }
+  },
+
+  async toggleFavorite(documentId: string, nextFavorite: boolean): Promise<boolean> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/documents/${documentId}/favorite`, {
+        method: nextFavorite ? 'POST' : 'DELETE',
+        headers: getAuthHeaders(),
+      });
+      if (!response.ok) throw new Error('Favorite endpoint unavailable');
+    } catch {
+      // Fallback în localStorage
+    }
+
+    const current = readFavoriteIds();
+    const updated = nextFavorite
+      ? [...current, documentId]
+      : current.filter((id) => id !== documentId);
+    writeFavoriteIds(updated);
+    return nextFavorite;
+  },
+
+  async rateDocument(
+    doc: AcademicDocument,
+    rating: number
+  ): Promise<{ averageRating: number; ratingCount: number; userRating: number }> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/documents/${doc.id}/rate`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ rating }),
+      });
+      if (response.ok) {
+        return await response.json();
+      }
+    } catch {
+      // Fallback local
+    }
+
+    const map = readRatingsMap();
+    const baseAverage = map[doc.id]?.baseAverage ?? doc.averageRating ?? 0;
+    const baseCount = map[doc.id]?.baseCount ?? doc.ratingCount ?? 0;
+
+    map[doc.id] = {
+      userRating: rating,
+      baseAverage,
+      baseCount,
+    };
+    writeRatingsMap(map);
+
+    const newCount = baseCount + 1;
+    const newAverage = Number(((baseAverage * baseCount + rating) / newCount).toFixed(1));
+    return {
+      averageRating: newAverage,
+      ratingCount: newCount,
+      userRating: rating,
+    };
+  },
+
+  async reportDocument(
+    doc: AcademicDocument,
+    payload: ReportDocumentPayload
+  ): Promise<DocumentReportRecord> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/documents/${doc.id}/report`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify(payload),
+      });
+      if (response.ok) {
+        return await response.json();
+      }
+    } catch {
+      // Fallback local
+    }
+
+    const report: DocumentReportRecord = {
+      id: crypto.randomUUID(),
+      documentId: doc.id,
+      documentTitle: doc.title,
+      reason: payload.reason,
+      details: payload.details?.trim() || undefined,
+      status: 'PENDING',
+      createdAt: new Date().toISOString(),
+    };
+
+    const existing = readReports();
+    writeReports([report, ...existing]);
+    return report;
   },
 
   async uploadDocument(
     payload: UploadDocumentPayload,
     onProgress?: (percent: number) => void
   ): Promise<AcademicDocument> {
-    // Apel către POST /documents/upload (Multipart + Cloudinary + Antivirus).
-    // Orice eșec este propagat: un fișier respins nu trebuie afișat ca încărcat.
     const saved = await new Promise<AcademicDocument>((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       xhr.open('POST', `${API_BASE_URL}/documents/upload`);
@@ -289,12 +503,11 @@ export const documentsApi = {
     });
 
     uploadedFilesStore.set(saved.id, payload.file);
-    return saved;
+    return enrichDocumentState(saved);
   },
 
   async downloadDocument(doc: AcademicDocument): Promise<AcademicDocument> {
     try {
-      // Apel real către GET /documents/:id/download (incrementează downloadCount și returnează URL semnat Cloudinary)
       const response = await fetch(`${API_BASE_URL}/documents/${doc.id}/download`);
       if (!response.ok) throw new Error('Download endpoint unavailable');
 
@@ -303,7 +516,6 @@ export const documentsApi = {
 
       return { ...doc, downloadCount: doc.downloadCount + 1 };
     } catch {
-      // Fallback local: descarcă fișierul real încărcat în sesiune sau un PDF binar valid
       mockDocuments = mockDocuments.map((item) =>
         item.id === doc.id ? { ...item, downloadCount: item.downloadCount + 1 } : item
       );
