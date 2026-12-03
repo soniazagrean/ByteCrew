@@ -56,7 +56,11 @@ function readFavoriteIds(): string[] {
 }
 
 function writeFavoriteIds(ids: string[]): void {
-  localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(Array.from(new Set(ids))));
+  try {
+    localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(Array.from(new Set(ids))));
+  } catch {
+    // Ignoră în medii fără localStorage (ex. Node/Vitest)
+  }
 }
 
 function readRatingsMap(): StoredRatingMap {
@@ -69,7 +73,11 @@ function readRatingsMap(): StoredRatingMap {
 }
 
 function writeRatingsMap(map: StoredRatingMap): void {
-  localStorage.setItem(RATINGS_STORAGE_KEY, JSON.stringify(map));
+  try {
+    localStorage.setItem(RATINGS_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // Ignoră în medii fără localStorage (ex. Node/Vitest)
+  }
 }
 
 function readReports(): DocumentReportRecord[] {
@@ -82,7 +90,11 @@ function readReports(): DocumentReportRecord[] {
 }
 
 function writeReports(reports: DocumentReportRecord[]): void {
-  localStorage.setItem(REPORTS_STORAGE_KEY, JSON.stringify(reports));
+  try {
+    localStorage.setItem(REPORTS_STORAGE_KEY, JSON.stringify(reports));
+  } catch {
+    // Ignoră în medii fără localStorage (ex. Node/Vitest)
+  }
 }
 
 // Stocare locală în memorie pentru modul offline/demo (când backend-ul nu rulează)
@@ -503,7 +515,7 @@ export const documentsApi = {
     });
 
     uploadedFilesStore.set(saved.id, payload.file);
-    return enrichDocumentState(saved);
+    return saved;
   },
 
   async downloadDocument(doc: AcademicDocument): Promise<AcademicDocument> {
