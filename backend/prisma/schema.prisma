@@ -319,4 +319,28 @@ model NotificationPreference {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("notification_preferences")
+enum EventType {
+  EVENT
+  HACKATHON
+  SOCIAL_GATHERING
+  WORKSHOP
+  CONFERENCE
+}
+
+model Event {
+  id              String    @id @default(uuid())
+  title           String
+  description     String?
+  type            EventType
+  organizer       String?
+  location        String?
+  registrationUrl String?   @map("registration_url")
+  startsAt        DateTime  @map("starts_at")
+  endsAt          DateTime? @map("ends_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  @@index([type, startsAt])
+  @@index([startsAt])
+  @@map("events")
 }
