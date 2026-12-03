@@ -302,6 +302,8 @@ model Discount {
   @@index([expiresAt])
   @@index([partner])
   @@map("discounts")
+}
+
 enum EventType {
   EVENT
   HACKATHON
