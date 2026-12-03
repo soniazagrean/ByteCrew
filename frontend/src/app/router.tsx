@@ -2,6 +2,7 @@ import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate, NavLink } from 'react-router-dom';
 import { DocumentCatalogPage } from '../documents';
 import { GpaCalculatorPage } from '../gpa';
+import { BudgetDashboardPage } from '../budget';
 
 function TopNavBar() {
   return (
@@ -39,6 +40,18 @@ function TopNavBar() {
           >
             Calculator Medie ECTS
           </NavLink>
+          <NavLink
+              to="/budget"
+              className={({ isActive }) =>
+                  `rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                      isActive
+                          ? 'bg-indigo-50 text-indigo-700'
+                          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  }`
+              }
+          >
+            Buget & Cheltuieli
+          </NavLink>
         </nav>
       </div>
     </header>
@@ -54,6 +67,7 @@ export function AppRouter() {
           <Route path="/" element={<Navigate to="/documents" replace />} />
           <Route path="/documents" element={<DocumentCatalogPage />} />
           <Route path="/gpa" element={<GpaCalculatorPage />} />
+          <Route path="/budget" element={<BudgetDashboardPage />} />
         </Routes>
       </div>
     </BrowserRouter>
