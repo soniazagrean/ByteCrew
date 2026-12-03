@@ -1,1 +1,47 @@
-// Enforces RBAC: student | moderator | admin — TODO
+import {
+    CanActivate,
+    ExecutionContext,
+    ForbiddenException,
+    Injectable,
+} from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import { ROLES_KEY } from '../decorators/roles.decorator';
+
+interface RequestWithUser {
+    user?: {
+        role?: string;
+    };
+}
+
+@Injectable()
+export class RolesGuard implements CanActivate {
+    constructor(private readonly reflector: Reflector) {}
+
+    canActivate(context: ExecutionContext): boolean {
+        const requiredRoles = this.reflector.getAllAndOverride<string[]>(ROLES_KEY, [
+            context.getHandler(),
+            context.getClass(),
+        ]);
+
+        if (!requiredRoles || requiredRoles.length === 0) {
+            return true;
+        }
+
+        const request = context.switchToHttp().getRequest<RequestWithUser>();
+        const userRole = request.user?.role;
+
+        if (!userRole) {
+            throw new ForbiddenException('Missing user role');
+        }
+
+        const allowed = requiredRoles.some(
+            (role) => role.toUpperCase() === userRole.toUpperCase(),
+        );
+
+        if (!allowed) {
+            throw new ForbiddenException('Admin access required');
+        }
+
+        return true;
+    }
+}
