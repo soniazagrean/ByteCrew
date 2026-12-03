@@ -5,6 +5,7 @@ import {
   getStoredUser,
   LoginPayload,
   RegisterPayload,
+  UpdateProfilePayload,
 } from '../api/auth.api';
 
 export function useAuth() {
@@ -56,6 +57,31 @@ export function useAuth() {
     }
   }, []);
 
+  const refreshProfile = useCallback(async () => {
+    const fresh = await authApi.getMyProfile();
+    if (fresh) {
+      setUser(fresh);
+    }
+    return fresh;
+  }, []);
+
+  const updateProfile = useCallback(async (payload: UpdateProfilePayload) => {
+    setIsSubmitting(true);
+    setError(null);
+    try {
+      const updated = await authApi.updateMyProfile(payload);
+      setUser(updated);
+      return updated;
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Nu s-a putut salva profilul.';
+      setError(message);
+      throw err;
+    } finally {
+      setIsSubmitting(false);
+    }
+  }, []);
+
   const logout = useCallback(async () => {
     await authApi.logout();
     setUser(null);
@@ -72,6 +98,8 @@ export function useAuth() {
     clearError,
     login,
     register,
+    refreshProfile,
+    updateProfile,
     logout,
   };
 }

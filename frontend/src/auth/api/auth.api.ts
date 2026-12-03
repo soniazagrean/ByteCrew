@@ -15,6 +15,7 @@ export interface AuthUserProfile {
   id: string;
   email: string;
   role: 'student' | 'admin' | string;
+  faculty: string | null;
   studyYear: number | null;
   specialization: string | null;
   emailVerified: boolean;
@@ -31,6 +32,7 @@ export interface AuthSessionResponse {
 export interface RegisterPayload {
   email: string;
   password: string;
+  faculty?: string;
   studyYear?: number;
   specialization?: string;
 }
@@ -38,6 +40,12 @@ export interface RegisterPayload {
 export interface LoginPayload {
   email: string;
   password: string;
+}
+
+export interface UpdateProfilePayload {
+  faculty?: string | null;
+  studyYear?: number | null;
+  specialization?: string | null;
 }
 
 interface StoredDemoAccount {
@@ -62,11 +70,41 @@ function writeDemoAccounts(accounts: StoredDemoAccount[]): void {
   }
 }
 
+function normalizeUser(raw: Partial<AuthUserProfile> & { id: string; email: string }): AuthUserProfile {
+  return {
+    id: raw.id,
+    email: raw.email,
+    role: raw.role ?? 'student',
+    faculty: raw.faculty ?? null,
+    studyYear: raw.studyYear ?? null,
+    specialization: raw.specialization ?? null,
+    emailVerified: raw.emailVerified ?? true,
+    createdAt: raw.createdAt ?? new Date().toISOString(),
+  };
+}
+
 export function saveAuthSession(session: AuthSessionResponse): void {
   try {
     localStorage.setItem(AUTH_STORAGE_KEYS.accessToken, session.accessToken);
     localStorage.setItem(AUTH_STORAGE_KEYS.refreshToken, session.refreshToken);
-    localStorage.setItem(AUTH_STORAGE_KEYS.user, JSON.stringify(session.user));
+    localStorage.setItem(AUTH_STORAGE_KEYS.user, JSON.stringify(normalizeUser(session.user)));
+    window.dispatchEvent(new Event('bytecrew-auth-changed'));
+  } catch {
+    // Ignoră în medii fără localStorage
+  }
+}
+
+export function updateStoredUser(user: AuthUserProfile): void {
+  try {
+    const normalized = normalizeUser(user);
+    localStorage.setItem(AUTH_STORAGE_KEYS.user, JSON.stringify(normalized));
+
+    const accounts = readDemoAccounts();
+    const updatedAccounts = accounts.map((acc) =>
+      acc.user.email === normalized.email ? { ...acc, user: normalized } : acc
+    );
+    writeDemoAccounts(updatedAccounts);
+
     window.dispatchEvent(new Event('bytecrew-auth-changed'));
   } catch {
     // Ignoră în medii fără localStorage
@@ -88,7 +126,19 @@ export function clearAuthSession(): void {
 export function getStoredUser(): AuthUserProfile | null {
   try {
     const raw = localStorage.getItem(AUTH_STORAGE_KEYS.user);
-    return raw ? JSON.parse(raw) : null;
+    return raw ? normalizeUser(JSON.parse(raw)) : null;
+  } catch {
+    return null;
+  }
+}
+
+function getAccessToken(): string | null {
+  try {
+    return (
+      localStorage.getItem(AUTH_STORAGE_KEYS.accessToken) ||
+      localStorage.getItem('token') ||
+      null
+    );
   } catch {
     return null;
   }
@@ -111,7 +161,7 @@ function extractApiError(status: number, bodyText: string, fallback: string): st
     return 'Există deja un cont înregistrat cu această adresă instituțională.';
   }
   if (status === 401) {
-    return 'Email sau parolă incorectă.';
+    return 'Sesiunea a expirat sau datele sunt incorecte.';
   }
   return fallback;
 }
@@ -142,16 +192,21 @@ export const authApi = {
         );
       }
 
-      const session: AuthSessionResponse = await response.json();
+      const rawSession: AuthSessionResponse = await response.json();
+      const session: AuthSessionResponse = {
+        ...rawSession,
+        user: normalizeUser({
+          ...rawSession.user,
+          faculty: rawSession.user.faculty ?? payload.faculty ?? null,
+        }),
+      };
       saveAuthSession(session);
       return session;
     } catch (error) {
-      // Dacă serverul a răspuns cu o eroare explicită (400, 409 etc.), o propagăm mai departe
       if (error instanceof Error && !(error instanceof TypeError)) {
         throw error;
       }
 
-      // Fallback local dacă backend-ul nu este pornit
       const accounts = readDemoAccounts();
       if (accounts.some((acc) => acc.user.email === normalizedEmail)) {
         throw new Error('Există deja un cont înregistrat cu această adresă instituțională.');
@@ -161,6 +216,7 @@ export const authApi = {
         id: crypto.randomUUID(),
         email: normalizedEmail,
         role: 'student',
+        faculty: payload.faculty?.trim() || null,
         studyYear: payload.studyYear ?? null,
         specialization: payload.specialization?.trim() || null,
         emailVerified: true,
@@ -200,7 +256,11 @@ export const authApi = {
         );
       }
 
-      const session: AuthSessionResponse = await response.json();
+      const rawSession: AuthSessionResponse = await response.json();
+      const session: AuthSessionResponse = {
+        ...rawSession,
+        user: normalizeUser(rawSession.user),
+      };
       saveAuthSession(session);
       return session;
     } catch (error) {
@@ -208,7 +268,6 @@ export const authApi = {
         throw error;
       }
 
-      // Fallback local dacă backend-ul nu este pornit
       const accounts = readDemoAccounts();
       const matched = accounts.find((acc) => acc.user.email === normalizedEmail);
 
@@ -217,11 +276,12 @@ export const authApi = {
       }
 
       const user: AuthUserProfile = matched
-        ? matched.user
+        ? normalizeUser(matched.user)
         : {
             id: crypto.randomUUID(),
             email: normalizedEmail,
             role: 'student',
+            faculty: 'Facultatea de Matematică și Informatică',
             studyYear: 2,
             specialization: 'Informatică (Română)',
             emailVerified: true,
@@ -241,6 +301,94 @@ export const authApi = {
       saveAuthSession(session);
       return session;
     }
+  },
+
+  async getMyProfile(): Promise<AuthUserProfile | null> {
+    const stored = getStoredUser();
+    const token = getAccessToken();
+
+    if (!token || token.startsWith('demo-')) {
+      return stored;
+    }
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/users/me`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      if (!response.ok) {
+        return stored;
+      }
+
+      const data = await response.json();
+      const normalized = normalizeUser(data);
+      updateStoredUser(normalized);
+      return normalized;
+    } catch {
+      return stored;
+    }
+  },
+
+  async updateMyProfile(payload: UpdateProfilePayload): Promise<AuthUserProfile> {
+    const stored = getStoredUser();
+    const token = getAccessToken();
+
+    const sanitizedPayload: UpdateProfilePayload = {
+      faculty: payload.faculty ? payload.faculty.trim() : null,
+      studyYear: payload.studyYear ?? null,
+      specialization: payload.specialization ? payload.specialization.trim() : null,
+    };
+
+    if (token && !token.startsWith('demo-')) {
+      try {
+        const response = await fetch(`${API_BASE_URL}/users/me`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(sanitizedPayload),
+        });
+
+        if (!response.ok) {
+          const text = await response.text();
+          throw new Error(
+            extractApiError(response.status, text, 'Nu s-a putut actualiza profilul.')
+          );
+        }
+
+        const updated = normalizeUser(await response.json());
+        updateStoredUser(updated);
+        return updated;
+      } catch (error) {
+        if (error instanceof Error && !(error instanceof TypeError)) {
+          throw error;
+        }
+      }
+    }
+
+    const baseUser: AuthUserProfile = stored ?? {
+      id: crypto.randomUUID(),
+      email: 'student.demo@stud.ubbcluj.ro',
+      role: 'student',
+      faculty: null,
+      studyYear: null,
+      specialization: null,
+      emailVerified: true,
+      createdAt: new Date().toISOString(),
+    };
+
+    const updatedLocal: AuthUserProfile = {
+      ...baseUser,
+      faculty: sanitizedPayload.faculty ?? null,
+      studyYear: sanitizedPayload.studyYear ?? null,
+      specialization: sanitizedPayload.specialization ?? null,
+    };
+
+    updateStoredUser(updatedLocal);
+    return updatedLocal;
   },
 
   async logout(): Promise<void> {
