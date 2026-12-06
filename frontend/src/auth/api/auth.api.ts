@@ -50,14 +50,65 @@ export interface UpdateProfilePayload {
 
 interface StoredDemoAccount {
   user: AuthUserProfile;
-  password: string;
+  passwordHash: string;
 }
 
-function readDemoAccounts(): StoredDemoAccount[] {
+function toHex(bytes: Uint8Array): string {
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+async function hashDemoPassword(password: string, salt = crypto.getRandomValues(new Uint8Array(16))): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(password),
+    'PBKDF2',
+    false,
+    ['deriveBits']
+  );
+  const hash = new Uint8Array(
+    await crypto.subtle.deriveBits(
+      { name: 'PBKDF2', salt, iterations: 100_000, hash: 'SHA-256' },
+      key,
+      256
+    )
+  );
+  return `${toHex(salt)}:${toHex(hash)}`;
+}
+
+async function readDemoAccounts(): Promise<StoredDemoAccount[]> {
   try {
     const raw = localStorage.getItem(AUTH_STORAGE_KEYS.demoAccounts);
-    return raw ? JSON.parse(raw) : [];
+    if (!raw) return [];
+
+    const stored = JSON.parse(raw) as Array<{
+      user: AuthUserProfile;
+      password?: unknown;
+      passwordHash?: unknown;
+    }>;
+    if (!Array.isArray(stored)) return [];
+
+    let needsRewrite = false;
+    const accounts: StoredDemoAccount[] = [];
+    for (const account of stored) {
+      if ('password' in account) needsRewrite = true;
+      if (typeof account.passwordHash === 'string') {
+        accounts.push({ user: account.user, passwordHash: account.passwordHash });
+      } else if (typeof account.password === 'string') {
+        accounts.push({
+          user: account.user,
+          passwordHash: await hashDemoPassword(account.password),
+        });
+      }
+    }
+
+    if (needsRewrite) writeDemoAccounts(accounts);
+    return accounts;
   } catch {
+    try {
+      localStorage.removeItem(AUTH_STORAGE_KEYS.demoAccounts);
+    } catch {
+      // Ignore unavailable localStorage
+    }
     return [];
   }
 }
@@ -68,6 +119,15 @@ function writeDemoAccounts(accounts: StoredDemoAccount[]): void {
   } catch {
     // Ignoră în medii fără localStorage
   }
+}
+
+async function matchesDemoPassword(password: string, passwordHash: string): Promise<boolean> {
+  const [saltHex, expectedHash] = passwordHash.split(':');
+  if (!/^[\da-f]{32}$/i.test(saltHex) || !/^[\da-f]{64}$/i.test(expectedHash)) {
+    return false;
+  }
+  const salt = new Uint8Array(saltHex.match(/.{2}/g)!.map((byte) => Number.parseInt(byte, 16)));
+  return (await hashDemoPassword(password, salt)) === passwordHash;
 }
 
 function normalizeUser(raw: Partial<AuthUserProfile> & { id: string; email: string }): AuthUserProfile {
@@ -94,12 +154,12 @@ export function saveAuthSession(session: AuthSessionResponse): void {
   }
 }
 
-export function updateStoredUser(user: AuthUserProfile): void {
+export async function updateStoredUser(user: AuthUserProfile): Promise<void> {
   try {
     const normalized = normalizeUser(user);
     localStorage.setItem(AUTH_STORAGE_KEYS.user, JSON.stringify(normalized));
 
-    const accounts = readDemoAccounts();
+    const accounts = await readDemoAccounts();
     const updatedAccounts = accounts.map((acc) =>
       acc.user.email === normalized.email ? { ...acc, user: normalized } : acc
     );
@@ -207,7 +267,7 @@ export const authApi = {
         throw error;
       }
 
-      const accounts = readDemoAccounts();
+      const accounts = await readDemoAccounts();
       if (accounts.some((acc) => acc.user.email === normalizedEmail)) {
         throw new Error('Există deja un cont înregistrat cu această adresă instituțională.');
       }
@@ -223,7 +283,10 @@ export const authApi = {
         createdAt: new Date().toISOString(),
       };
 
-      writeDemoAccounts([...accounts, { user: newUser, password: payload.password }]);
+      writeDemoAccounts([
+        ...accounts,
+        { user: newUser, passwordHash: await hashDemoPassword(payload.password) },
+      ]);
 
       const session: AuthSessionResponse = {
         user: newUser,
@@ -268,10 +331,10 @@ export const authApi = {
         throw error;
       }
 
-      const accounts = readDemoAccounts();
+      const accounts = await readDemoAccounts();
       const matched = accounts.find((acc) => acc.user.email === normalizedEmail);
 
-      if (matched && matched.password !== payload.password) {
+      if (matched && !(await matchesDemoPassword(payload.password, matched.passwordHash))) {
         throw new Error('Email sau parolă incorectă.');
       }
 
@@ -289,7 +352,10 @@ export const authApi = {
           };
 
       if (!matched) {
-        writeDemoAccounts([...accounts, { user, password: payload.password }]);
+        writeDemoAccounts([
+          ...accounts,
+          { user, passwordHash: await hashDemoPassword(payload.password) },
+        ]);
       }
 
       const session: AuthSessionResponse = {
@@ -324,7 +390,7 @@ export const authApi = {
 
       const data = await response.json();
       const normalized = normalizeUser(data);
-      updateStoredUser(normalized);
+      await updateStoredUser(normalized);
       return normalized;
     } catch {
       return stored;
@@ -360,7 +426,7 @@ export const authApi = {
         }
 
         const updated = normalizeUser(await response.json());
-        updateStoredUser(updated);
+        await updateStoredUser(updated);
         return updated;
       } catch (error) {
         if (error instanceof Error && !(error instanceof TypeError)) {
@@ -387,7 +453,7 @@ export const authApi = {
       specialization: sanitizedPayload.specialization ?? null,
     };
 
-    updateStoredUser(updatedLocal);
+    await updateStoredUser(updatedLocal);
     return updatedLocal;
   },
 
