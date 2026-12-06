@@ -75,6 +75,7 @@ model User {
   expenses          Expense[]
   monthlyBudgets    MonthlyBudget[]
   gpaSemesters      GpaSemester[]
+  settings          UserSettings?
 }
 
 /// One row per issued refresh token, so logout and rotation can revoke it.
@@ -324,6 +325,25 @@ model DocumentReport {
 
   @@unique([documentId, reporterId])
   @@index([status, createdAt])
+}
+
+enum AppLanguage {
+  ro
+  en
+}
+
+enum AppTheme {
+  light
+  dark
+}
+
+/// Per-user application preferences (BYT-62).
+model UserSettings {
+  userId    String      @id
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  language  AppLanguage @default(ro)
+  theme     AppTheme    @default(light)
+  updatedAt DateTime    @updatedAt
 }
 
 model Announcement {
