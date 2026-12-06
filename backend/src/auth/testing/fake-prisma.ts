@@ -30,6 +30,7 @@ export function createFakePrisma() {
           id: randomUUID(),
           role: 'student',
           emailVerifiedAt: null,
+          bannedAt: null,
           studyYear: null,
           specialization: null,
           createdAt: now,

@@ -10,6 +10,7 @@ const baseUser: User = {
   passwordHash: '$2a$10$hashedpassword',
   role: UserRole.student,
   emailVerifiedAt: null,
+  bannedAt: null,
   faculty: null,
   studyYear: 2,
   specialization: 'Informatică (Română)',
