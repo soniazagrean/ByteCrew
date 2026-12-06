@@ -68,15 +68,17 @@ model User {
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
-  documents         Document[]
-  documentFavorites DocumentFavorite[]
-  documentRatings   DocumentRating[]
-  documentReports   DocumentReport[]
-  refreshTokens     RefreshToken[]
-  expenses          Expense[]
-  monthlyBudgets    MonthlyBudget[]
-  gpaSemesters      GpaSemester[]
-  settings          UserSettings?
+  documents              Document[]
+  documentFavorites      DocumentFavorite[]
+  documentRatings        DocumentRating[]
+  documentReports       DocumentReport[]
+  refreshTokens          RefreshToken[]
+  expenses               Expense[]
+  monthlyBudgets         MonthlyBudget[]
+  gpaSemesters           GpaSemester[]
+  notifications          Notification[]
+  notificationPreference NotificationPreference?
+  settings               UserSettings?
 }
 
 /// One row per issued refresh token, so logout and rotation can revoke it.
@@ -363,6 +365,50 @@ model Announcement {
 
   @@index([faculty, publishedAt])
   @@index([publishedAt])
+}
+
+enum NotificationType {
+  NEW_DISCOUNT
+  NEW_EVENT
+  EVENT_REMINDER
+  NEW_ANNOUNCEMENT
+  REEL_COMMENT
+  BUDGET_ALERT
+  SYSTEM
+}
+
+model Notification {
+  id         String           @id @default(uuid())
+  userId     String           @map("user_id")
+  type       NotificationType
+  title      String
+  body       String
+  entityType String?          @map("entity_type")
+  entityId   String?          @map("entity_id")
+  metadata   Json?
+  isRead     Boolean          @default(false) @map("is_read")
+  readAt     DateTime?        @map("read_at")
+  createdAt  DateTime         @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt(sort: Desc)])
+  @@map("notifications")
+}
+
+model NotificationPreference {
+  id                   String   @id @default(uuid())
+  userId               String   @unique @map("user_id")
+  discountsEnabled     Boolean  @default(true) @map("discounts_enabled")
+  eventsEnabled        Boolean  @default(true) @map("events_enabled")
+  announcementsEnabled Boolean  @default(true) @map("announcements_enabled")
+  reelsEnabled         Boolean  @default(true) @map("reels_enabled")
+  budgetEnabled        Boolean  @default(true) @map("budget_enabled")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notification_preferences")
 }
 
 enum DiscountCategory {
