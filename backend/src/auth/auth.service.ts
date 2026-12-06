@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { Prisma, User } from '@prisma/client';
 import { compare, hash } from 'bcryptjs';
 import { AuthUser } from '../common/decorators/current-user.decorator';
@@ -51,13 +51,16 @@ export class AuthService {
     if (!user || !passwordMatches) {
       throw new UnauthorizedException(INVALID_CREDENTIALS);
     }
+    if (user.bannedAt) {
+      throw new ForbiddenException('This account has been banned.');
+    }
     return this.authResponse(user);
   }
 
   async refresh(refreshToken: string): Promise<AuthResponseDto> {
     const userId = await this.tokens.consumeRefreshToken(refreshToken);
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
-    if (!user) {
+    if (!user || user.bannedAt) {
       throw new UnauthorizedException('Invalid or expired refresh token.');
     }
     return this.authResponse(user);
