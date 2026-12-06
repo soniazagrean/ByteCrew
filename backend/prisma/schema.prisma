@@ -61,6 +61,7 @@ model User {
   passwordHash    String
   role            UserRole  @default(student)
   emailVerifiedAt DateTime?
+  faculty         String?
   studyYear       Int?
   specialization  String?
   createdAt       DateTime  @default(now())
@@ -323,4 +324,77 @@ model DocumentReport {
 
   @@unique([documentId, reporterId])
   @@index([status, createdAt])
+}
+
+model Announcement {
+  id          String   @id @default(uuid())
+  title       String
+  description String?
+  url         String   @unique
+  faculty     String
+  source      String
+  imageUrl    String?
+  publishedAt DateTime @db.Date
+  contentHash String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([faculty, publishedAt])
+  @@index([publishedAt])
+}
+
+enum DiscountCategory {
+  FOOD
+  TECH
+  TRANSPORT
+  ENTERTAINMENT
+  BOOKS
+  FITNESS
+  SERVICES
+  OTHER
+}
+
+model Discount {
+  id         String           @id @default(uuid())
+  title      String
+  partner    String
+  category   DiscountCategory
+  percentage Int
+  promoCode  String?          @map("promo_code")
+  location   String?
+  expiresAt  DateTime         @map("expires_at")
+  createdAt  DateTime         @default(now()) @map("created_at")
+  updatedAt  DateTime         @updatedAt @map("updated_at")
+
+  @@index([category])
+  @@index([expiresAt])
+  @@index([partner])
+  @@map("discounts")
+}
+
+enum EventType {
+  EVENT
+  HACKATHON
+  SOCIAL_GATHERING
+  WORKSHOP
+  CONFERENCE
+}
+
+model Event {
+  id              String    @id @default(uuid())
+  title           String
+  description     String?
+  type            EventType
+  organizer       String?
+  location        String?
+  registrationUrl String?   @map("registration_url")
+  startsAt        DateTime  @map("starts_at")
+  endsAt          DateTime? @map("ends_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  @@index([type, startsAt])
+  @@index([startsAt])
+  @@map("events")
 }
