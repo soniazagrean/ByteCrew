@@ -37,15 +37,22 @@ model Document {
 
   downloadCount Int            @default(0)
   status        DocumentStatus @default(visible)
+  reportCount   Int            @default(0)
+  flaggedAt     DateTime?
 
   uploaderId String?
   uploader   User?   @relation(fields: [uploaderId], references: [id], onDelete: SetNull)
+
+  favorites DocumentFavorite[]
+  ratings   DocumentRating[]
+  reports   DocumentReport[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([course, year, specialization, semester])
   @@index([uploaderId])
+  @@index([flaggedAt])
 }
 
 model User {
@@ -60,13 +67,17 @@ model User {
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
-  documents      Document[]
-  refreshTokens  RefreshToken[]
-  expenses       Expense[]
-  monthlyBudgets MonthlyBudget[]
-  gpaSemesters   GpaSemester[]
-  settings       UserSettings?
+  documents         Document[]
+  documentFavorites DocumentFavorite[]
+  documentRatings   DocumentRating[]
+  documentReports   DocumentReport[]
+  refreshTokens     RefreshToken[]
+  expenses          Expense[]
+  monthlyBudgets    MonthlyBudget[]
+  gpaSemesters      GpaSemester[]
+  settings          UserSettings?
 }
+
 /// One row per issued refresh token, so logout and rotation can revoke it.
 /// Only a SHA-256 hash of the token is stored.
 model RefreshToken {
@@ -256,6 +267,64 @@ model GpaSemester {
   updatedAt     DateTime @updatedAt
 
   @@unique([userId, studyYear, semester])
+}
+
+enum DocumentReportReason {
+  spam
+  inappropriate
+  copyright
+  wrong_course
+  corrupted_file
+  other
+}
+
+enum DocumentReportStatus {
+  open
+  resolved
+}
+
+model DocumentFavorite {
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  documentId String
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@id([userId, documentId])
+  @@index([documentId])
+  @@index([userId, createdAt])
+}
+
+model DocumentRating {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  documentId String
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  score      Int
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, documentId])
+  @@index([documentId])
+}
+
+model DocumentReport {
+  id         String               @id @default(uuid())
+  documentId String
+  document   Document             @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  reporterId String
+  reporter   User                 @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  reason     DocumentReportReason
+  details    String?
+  status     DocumentReportStatus @default(open)
+
+  createdAt DateTime @default(now())
+
+  @@unique([documentId, reporterId])
+  @@index([status, createdAt])
 }
 
 enum AppLanguage {
