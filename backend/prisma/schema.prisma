@@ -79,6 +79,7 @@ model User {
   notifications          Notification[]
   notificationPreference NotificationPreference?
   settings               UserSettings?
+  announcementBookmarks  AnnouncementBookmark[]
 }
 
 /// One row per issued refresh token, so logout and rotation can revoke it.
@@ -363,8 +364,23 @@ model Announcement {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  bookmarks AnnouncementBookmark[]
+
   @@index([faculty, publishedAt])
   @@index([publishedAt])
+}
+
+model AnnouncementBookmark {
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  announcementId String
+  announcement   Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@id([userId, announcementId])
+  @@index([announcementId])
+  @@index([userId, createdAt])
 }
 
 enum NotificationType {
