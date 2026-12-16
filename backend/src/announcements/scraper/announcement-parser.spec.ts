@@ -3,10 +3,10 @@ import {
   parsePublishedDate,
   normalizeText,
 } from './announcement-parser';
-import { SCRAPER_SOURCES } from './scraper-sources.config';
+import { FMI_STUDENTS_SOURCE } from './scraper-sources.config';
 
 describe('AnnouncementParser', () => {
-  const source = SCRAPER_SOURCES[0];
+  const source = FMI_STUDENTS_SOURCE;
 
   const html = `
     <div class="post-wrap">

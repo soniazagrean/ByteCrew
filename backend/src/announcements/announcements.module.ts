@@ -2,13 +2,16 @@ import { Module } from '@nestjs/common';
 import { AnnouncementsController } from './announcements.controller';
 import { AnnouncementsService } from './announcements.service';
 import { AnnouncementBookmarksService } from './bookmarks.service';
+import { ScraperSourcesController } from './scraper-sources.controller';
+import { ScraperSourcesService } from './sources.service';
 import { ScraperEngineService } from './scraper/scraper-engine.service';
 
 @Module({
-  controllers: [AnnouncementsController],
+  controllers: [AnnouncementsController, ScraperSourcesController],
   providers: [
     AnnouncementsService,
     AnnouncementBookmarksService,
+    ScraperSourcesService,
     ScraperEngineService,
   ],
   exports: [
