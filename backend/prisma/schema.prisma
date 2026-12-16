@@ -370,6 +370,31 @@ model Announcement {
   @@index([publishedAt])
 }
 
+enum ScraperRunStatus {
+  running
+  success
+  failed
+}
+
+model ScraperSource {
+  id             String            @id
+  name           String
+  faculty        String
+  url            String            @unique
+  maxPages       Int               @default(3)
+  selectors      Json
+  enabled        Boolean           @default(true)
+  lastRunAt      DateTime?
+  lastRunStatus  ScraperRunStatus?
+  lastRunError   String?
+  lastRunFound   Int?
+  lastRunCreated Int?
+  lastRunUpdated Int?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
 model AnnouncementBookmark {
   userId         String
   user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)

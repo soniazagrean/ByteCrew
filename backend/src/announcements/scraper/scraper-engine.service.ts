@@ -1,11 +1,12 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { ConflictException, Injectable, Logger } from '@nestjs/common';
+import { ScraperRunStatus, ScraperSource as ScraperSourceRecord } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import {
   parseAnnouncements,
   ScrapedAnnouncement,
 } from './announcement-parser';
 import {
-  SCRAPER_SOURCES,
+  parseSelectors,
   ScraperSource,
 } from './scraper-sources.config';
 
@@ -19,6 +20,35 @@ export interface ScrapeResult {
   skipped: number;
 }
 
+export interface SourceRunResult extends ScrapeResult {
+  status: 'success' | 'failed';
+  error: string | null;
+}
+
+const MAX_ERROR_LENGTH = 500;
+
+export function toScraperConfig(record: ScraperSourceRecord): ScraperSource {
+  return {
+    id: record.id,
+    faculty: record.faculty,
+    url: record.url,
+    maxPages: record.maxPages,
+    selectors: parseSelectors(record.selectors),
+  };
+}
+
+function emptyResult(source: string): ScrapeResult {
+  return {
+    source,
+    pagesFetched: 0,
+    found: 0,
+    created: 0,
+    updated: 0,
+    unchanged: 0,
+    skipped: 0,
+  };
+}
+
 @Injectable()
 export class ScraperEngineService {
   private readonly logger = new Logger(
@@ -29,28 +59,81 @@ export class ScraperEngineService {
     private readonly prisma: PrismaService,
   ) {}
 
-  async scrapeAll(): Promise<ScrapeResult[]> {
-    const results: ScrapeResult[] = [];
+  private readonly running = new Set<string>();
 
-    for (const source of SCRAPER_SOURCES) {
-      results.push(await this.scrapeSource(source));
+  async scrapeAll(): Promise<SourceRunResult[]> {
+    const sources = await this.prisma.scraperSource.findMany({
+      where: { enabled: true },
+      orderBy: { createdAt: 'asc' },
+    });
+    const results: SourceRunResult[] = [];
+
+    for (const source of sources) {
+      if (this.running.has(source.id)) {
+        continue;
+      }
+      results.push(await this.runSource(source));
     }
 
     return results;
   }
 
+  isRunning(sourceId: string): boolean {
+    return this.running.has(sourceId);
+  }
+
+  async runSource(source: ScraperSourceRecord): Promise<SourceRunResult> {
+    if (this.running.has(source.id)) {
+      throw new ConflictException('This source is already being scraped.');
+    }
+    this.running.add(source.id);
+
+    try {
+      await this.prisma.scraperSource.update({
+        where: { id: source.id },
+        data: {
+          lastRunAt: new Date(),
+          lastRunStatus: ScraperRunStatus.running,
+          lastRunError: null,
+        },
+      });
+
+      try {
+        const result = await this.scrapeSource(toScraperConfig(source));
+        await this.prisma.scraperSource.update({
+          where: { id: source.id },
+          data: {
+            lastRunStatus: ScraperRunStatus.success,
+            lastRunFound: result.found,
+            lastRunCreated: result.created,
+            lastRunUpdated: result.updated,
+          },
+        });
+        return { ...result, status: 'success', error: null };
+      } catch (error) {
+        const message = (error instanceof Error ? error.message : String(error)).slice(0, MAX_ERROR_LENGTH);
+        this.logger.warn(`Scraping ${source.id} failed: ${message}`);
+        await this.prisma.scraperSource.update({
+          where: { id: source.id },
+          data: {
+            lastRunStatus: ScraperRunStatus.failed,
+            lastRunError: message,
+            lastRunFound: null,
+            lastRunCreated: null,
+            lastRunUpdated: null,
+          },
+        });
+        return { ...emptyResult(source.id), status: 'failed', error: message };
+      }
+    } finally {
+      this.running.delete(source.id);
+    }
+  }
+
   async scrapeSource(
     source: ScraperSource,
   ): Promise<ScrapeResult> {
-    const result: ScrapeResult = {
-      source: source.id,
-      pagesFetched: 0,
-      found: 0,
-      created: 0,
-      updated: 0,
-      unchanged: 0,
-      skipped: 0,
-    };
+    const result = emptyResult(source.id);
 
     let pageUrl: string | null = source.url;
 

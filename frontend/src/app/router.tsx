@@ -9,25 +9,26 @@ import { LoginPage, SignUpPage, ProfilePage, useAuth } from '../auth';
 import { EventsBoardPage } from '../events';
 import { ChatPage } from '../assistant';
 import { ReelsPlayerPage } from '../reels';
+import { ScraperSourcesPage } from '../admin';
 
 function TopNavBar() {
   const { user, isAuthenticated, logout } = useAuth();
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur-xs">
-      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center gap-2">
+      <div className="mx-auto flex h-14 max-w-screen-2xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <div className="flex shrink-0 items-center gap-2">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-xs font-bold text-white">
             BC
           </span>
-          <span className="text-sm font-bold text-slate-900">ByteCrew Academic Hub</span>
+          <span className="hidden whitespace-nowrap text-sm font-bold text-slate-900 min-[1350px]:inline">ByteCrew Academic Hub</span>
         </div>
 
-        <nav className="flex items-center gap-1.5">
+        <nav className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] xl:justify-center [&::-webkit-scrollbar]:hidden">
           <NavLink
             to="/documents"
             className={({ isActive }) =>
-              `rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+              `whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
                 isActive
                   ? 'bg-indigo-50 text-indigo-700'
                   : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
@@ -39,7 +40,7 @@ function TopNavBar() {
           <NavLink
             to="/gpa"
             className={({ isActive }) =>
-              `rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+              `whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
                 isActive
                   ? 'bg-indigo-50 text-indigo-700'
                   : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
@@ -51,7 +52,7 @@ function TopNavBar() {
           <NavLink
             to="/budget"
             className={({ isActive }) =>
-              `rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+              `whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
                 isActive
                   ? 'bg-indigo-50 text-indigo-700'
                   : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
@@ -63,7 +64,7 @@ function TopNavBar() {
           <NavLink
             to="/announcements"
             className={({ isActive }) =>
-              `rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+              `whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
                 isActive
                   ? 'bg-indigo-50 text-indigo-700'
                   : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
@@ -75,7 +76,7 @@ function TopNavBar() {
           <NavLink
               to="/events"
               className={({ isActive }) =>
-                  `rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                  `whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
                       isActive
                           ? 'bg-indigo-50 text-indigo-700'
                           : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
@@ -87,7 +88,7 @@ function TopNavBar() {
           <NavLink
             to="/discounts"
             className={({ isActive }) =>
-              `rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+              `whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
                 isActive
                   ? 'bg-indigo-50 text-indigo-700'
                   : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
@@ -99,7 +100,7 @@ function TopNavBar() {
           <NavLink
               to="/assistant"
               className={({ isActive }) =>
-                  `rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                  `whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
                       isActive
                           ? 'bg-indigo-50 text-indigo-700'
                           : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
@@ -111,7 +112,7 @@ function TopNavBar() {
           <NavLink
               to="/reels"
               className={({ isActive }) =>
-                  `rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                  `whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
                       isActive
                           ? 'bg-indigo-50 text-indigo-700'
                           : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
@@ -122,14 +123,44 @@ function TopNavBar() {
           </NavLink>
         </nav>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           {isAuthenticated && user ? (
             <>
+              {user.role === 'admin' && (
+                <>
+                  <NavLink
+                    to="/admin/scraper-sources"
+                    title="Administrare"
+                    className={({ isActive }) =>
+                      `inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
+                        isActive
+                          ? 'bg-amber-100 text-amber-800'
+                          : 'bg-amber-50 text-amber-700 hover:bg-amber-100 hover:text-amber-800'
+                      }`
+                    }
+                  >
+                    <svg
+                      className="h-4 w-4"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3Z" />
+                    </svg>
+                    <span>Admin</span>
+                  </NavLink>
+                  <span className="mx-1 h-6 w-px bg-slate-200" aria-hidden="true" />
+                </>
+              )}
               <NavLink
                 to="/profile"
                 title="Configurează profilul academic"
                 className={({ isActive }) =>
-                  `inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
+                  `inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
                     isActive
                       ? 'bg-indigo-50 text-indigo-700'
                       : 'bg-slate-100 text-slate-700 hover:bg-indigo-50 hover:text-indigo-700'
@@ -154,7 +185,7 @@ function TopNavBar() {
                 type="button"
                 onClick={logout}
                 title="Deconectare"
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+                className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
               >
                 <svg
                   className="h-3.5 w-3.5"
@@ -176,13 +207,13 @@ function TopNavBar() {
             <>
               <Link
                 to="/login"
-                className="rounded-lg px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
+                className="whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
               >
                 Autentificare
               </Link>
               <Link
                 to="/signup"
-                className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-700"
+                className="whitespace-nowrap rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-700"
               >
                 Înregistrare
               </Link>
@@ -213,6 +244,7 @@ export function AppRouter() {
           <Route path="/events" element={<EventsBoardPage />} />
           <Route path="/assistant" element={<ChatPage />} />
           <Route path="/reels" element={<ReelsPlayerPage />} />
+          <Route path="/admin/scraper-sources" element={<ScraperSourcesPage />} />
         </Routes>
       </div>
     </BrowserRouter>
