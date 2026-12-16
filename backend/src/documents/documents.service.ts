@@ -1,4 +1,10 @@
-import { Injectable, Logger, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  ServiceUnavailableException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { Document, DocumentStatus, Prisma } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { PrismaService } from '../database/prisma.service';
@@ -8,7 +14,13 @@ import { CreateDocumentDto } from './dto/create-document.dto';
 import { DocumentResponseDto } from './dto/document-response.dto';
 import { PaginatedDocumentsDto } from './dto/paginated-documents.dto';
 import { DocumentSortBy, SearchDocumentsDto } from './dto/search-documents.dto';
-import { ValidatedDocumentFile } from './upload/upload.constants';
+import { DOCUMENT_ALLOWED_TYPES, ValidatedDocumentFile } from './upload/upload.constants';
+
+export interface DocumentFileDownload {
+  buffer: Buffer;
+  fileName: string;
+  contentType: string;
+}
 
 function toDocumentResponseDto(document: Document): DocumentResponseDto {
   return {
@@ -128,4 +140,55 @@ export class DocumentsService {
 
     return { url: this.storage.generateSignedUrl(document.fileKey, document.fileType) };
   }
+
+  async getFile(id: string): Promise<DocumentFileDownload> {
+    const document = await this.prisma.document.findUnique({ where: { id } });
+    if (!document || document.status !== DocumentStatus.visible) {
+      throw new NotFoundException('Document not found.');
+    }
+
+    const url = this.storage.generateSignedUrl(document.fileKey, document.fileType);
+    const response = await fetch(url).catch((error: unknown) => {
+      this.logger.error(`Could not reach document storage: ${String(error)}`);
+      return null;
+    });
+    if (!response || !response.ok) {
+      if (response) {
+        this.logger.error(`Document storage responded with ${response.status} for ${document.id}`);
+      }
+      throw new ServiceUnavailableException('Document storage is temporarily unavailable. Please try again later.');
+    }
+    const buffer = Buffer.from(await response.arrayBuffer());
+
+    await this.prisma.document.update({
+      where: { id },
+      data: { downloadCount: { increment: 1 } },
+    });
+
+    return {
+      buffer,
+      fileName: `${toFileBaseName(document.title)}.${document.fileType}`,
+      contentType: DOCUMENT_ALLOWED_TYPES[document.fileType],
+    };
+  }
+}
+
+export function toFileBaseName(title: string): string {
+  const cleaned = title
+    .replace(/[\\/:*?"<>|]/g, ' ')
+    .replace(/[^\P{Cc}]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 120)
+    .trim();
+  return cleaned || 'document';
+}
+
+export function contentDisposition(fileName: string): string {
+  const asciiName = fileName
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^\x20-\x7e]/g, '_')
+    .replace(/["\\]/g, '_');
+  return `attachment; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(fileName)}`;
 }

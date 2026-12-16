@@ -2,22 +2,49 @@ import React, { useState } from 'react';
 import { useBudget } from '../hooks/useBudget';
 
 export function BudgetDashboardPage() {
-  const { monthlyLimit, expenses, totalSpent, remaining, percentage, addExpense } = useBudget();
+  const {
+    monthlyLimit,
+    expenses,
+    totalSpent,
+    remaining,
+    percentage,
+    isLoading,
+    isDemo,
+    error,
+    addExpense,
+    updateLimit,
+  } = useBudget();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [note, setNote] = useState('');
   const [category, setCategory] = useState('Mâncare');
   const [amount, setAmount] = useState('');
+  const [isEditingLimit, setIsEditingLimit] = useState(false);
+  const [limitInput, setLimitInput] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const parsedAmount = parseFloat(amount);
     if (!note.trim() || isNaN(parsedAmount) || parsedAmount <= 0) return;
 
-    addExpense(note.trim(), category, parsedAmount);
+    await addExpense(note.trim(), category, parsedAmount);
     setNote('');
     setAmount('');
     setIsModalOpen(false);
+  };
+
+  const startEditingLimit = () => {
+    setLimitInput(monthlyLimit === null ? '' : String(monthlyLimit));
+    setIsEditingLimit(true);
+  };
+
+  const handleLimitSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsedLimit = parseFloat(limitInput);
+    if (isNaN(parsedLimit) || parsedLimit < 0) return;
+    if (await updateLimit(Math.round(parsedLimit * 100) / 100)) {
+      setIsEditingLimit(false);
+    }
   };
 
   const getProgressColor = () => {
@@ -51,6 +78,18 @@ export function BudgetDashboardPage() {
             </button>
           </div>
 
+          {isDemo && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                Mod demo: datele de mai jos sunt exemple. Autentifică-te ca să îți salvezi bugetul și cheltuielile.
+              </div>
+          )}
+
+          {error && (
+              <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                {error}
+              </div>
+          )}
+
           {/* Card Progress Bar (Spent vs. Limit) */}
           <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-4 gap-2">
@@ -58,10 +97,55 @@ export function BudgetDashboardPage() {
                 <p className="text-sm font-medium text-slate-500">Total cheltuit luna aceasta</p>
                 <div className="flex items-baseline gap-2 mt-1">
                   <span className="text-3xl font-bold text-slate-900">{totalSpent} RON</span>
-                  <span className="text-sm text-slate-500">/ {monthlyLimit} RON limită</span>
+                  {!isEditingLimit && monthlyLimit !== null && (
+                      <span className="text-sm text-slate-500">/ {monthlyLimit} RON limită</span>
+                  )}
+                  {!isEditingLimit && (
+                      <button
+                          type="button"
+                          onClick={startEditingLimit}
+                          className="text-xs font-medium text-indigo-600 hover:text-indigo-800"
+                      >
+                        {monthlyLimit === null ? 'Setează limita lunară' : 'Modifică limita'}
+                      </button>
+                  )}
                 </div>
+                {isEditingLimit && (
+                    <form onSubmit={handleLimitSubmit} className="mt-3 flex items-center gap-2">
+                      <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          required
+                          autoFocus
+                          placeholder="ex: 1500"
+                          value={limitInput}
+                          onChange={(e) => setLimitInput(e.target.value)}
+                          className="w-32 rounded-xl border border-slate-200 px-3 py-1.5 text-sm focus:border-indigo-500 focus:outline-none"
+                      />
+                      <span className="text-sm text-slate-500">RON / lună</span>
+                      <button
+                          type="submit"
+                          className="px-3 py-1.5 text-xs font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition"
+                      >
+                        Salvează
+                      </button>
+                      <button
+                          type="button"
+                          onClick={() => setIsEditingLimit(false)}
+                          className="px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-xl transition"
+                      >
+                        Anulează
+                      </button>
+                    </form>
+                )}
               </div>
               <div className="text-left sm:text-right">
+              {remaining === null ? (
+                  <span className="inline-block px-2.5 py-1 text-xs font-semibold rounded-lg bg-slate-100 text-slate-600">
+                    Fără limită setată
+                  </span>
+              ) : (
               <span
                   className={`inline-block px-2.5 py-1 text-xs font-semibold rounded-lg ${
                       remaining >= 0
@@ -73,6 +157,7 @@ export function BudgetDashboardPage() {
                     ? `Rămas: ${remaining} RON`
                     : `Depășit cu: ${Math.abs(remaining)} RON`}
               </span>
+              )}
               </div>
             </div>
 
@@ -101,6 +186,11 @@ export function BudgetDashboardPage() {
             </div>
 
             <div className="divide-y divide-slate-100">
+              {!isLoading && expenses.length === 0 && (
+                  <p className="px-6 py-8 text-center text-sm text-slate-500">
+                    Nicio cheltuială luna aceasta. Adaugă prima cheltuială cu butonul de sus.
+                  </p>
+              )}
               {expenses.map((expense) => (
                   <div
                       key={expense.id}

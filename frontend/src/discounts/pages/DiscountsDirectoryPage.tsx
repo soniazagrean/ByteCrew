@@ -13,7 +13,7 @@ const CATEGORY_TABS: Array<{ value: DiscountCategory | 'ALL'; label: string }> =
   { value: 'FOOD', label: 'Food' },
   { value: 'TECH', label: 'Tech' },
   { value: 'BOOKS', label: 'Books' },
-  { value: 'GYM', label: 'Gym' },
+  { value: 'FITNESS', label: 'Gym' },
 ];
 
 export function DiscountsDirectoryPage() {
@@ -304,7 +304,7 @@ export function DiscountsDirectoryPage() {
                     <option value="FOOD">Food</option>
                     <option value="TECH">Tech</option>
                     <option value="BOOKS">Books</option>
-                    <option value="GYM">Gym</option>
+                    <option value="FITNESS">Gym</option>
                   </select>
                 </div>
 

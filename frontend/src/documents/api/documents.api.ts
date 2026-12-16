@@ -2,6 +2,7 @@ import {
   AcademicDocument,
   DocumentReportRecord,
   ReportDocumentPayload,
+  ReportReason,
 } from '../../../types/document';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -44,6 +45,29 @@ function getAuthHeaders(): Record<string, string> {
   return token
     ? { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }
     : { 'Content-Type': 'application/json' };
+}
+
+interface ServerRatingSummary {
+  averageScore: number | null;
+  ratingsCount: number;
+  userScore: number | null;
+}
+
+type ApiReportReason = 'spam' | 'inappropriate' | 'copyright' | 'wrong_course' | 'corrupted_file' | 'other';
+
+const REPORT_REASON_TO_API: Record<ReportReason, { reason: ApiReportReason; label?: string }> = {
+  INCORRECT_CONTENT: { reason: 'wrong_course' },
+  LOW_QUALITY: { reason: 'corrupted_file' },
+  DUPLICATE: { reason: 'other', label: 'Document duplicat' },
+  SPAM_OR_INAPPROPRIATE: { reason: 'inappropriate' },
+  COPYRIGHT: { reason: 'copyright' },
+  OTHER: { reason: 'other' },
+};
+
+export function toApiReport(payload: ReportDocumentPayload): { reason: ApiReportReason; details?: string } {
+  const mapped = REPORT_REASON_TO_API[payload.reason];
+  const details = [mapped.label, payload.details?.trim()].filter(Boolean).join(': ').slice(0, 500);
+  return details ? { reason: mapped.reason, details } : { reason: mapped.reason };
 }
 
 function readFavoriteIds(): string[] {
@@ -95,6 +119,31 @@ function writeReports(reports: DocumentReportRecord[]): void {
   } catch {
     // Ignoră în medii fără localStorage (ex. Node/Vitest)
   }
+}
+
+function rememberServerRating(
+  documentId: string,
+  summary: ServerRatingSummary,
+): { averageRating: number; ratingCount: number; userRating: number } {
+  const average = summary.averageScore ?? 0;
+  const count = summary.ratingsCount;
+  const userRating = summary.userScore ?? 0;
+
+  const map = readRatingsMap();
+  if (summary.userScore === null) {
+    delete map[documentId];
+  } else if (count > 1) {
+    map[documentId] = {
+      userRating,
+      baseCount: count - 1,
+      baseAverage: (average * count - userRating) / (count - 1),
+    };
+  } else {
+    map[documentId] = { userRating, baseCount: 0, baseAverage: 0 };
+  }
+  writeRatingsMap(map);
+
+  return { averageRating: average, ratingCount: count, userRating };
 }
 
 // Stocare locală în memorie pentru modul offline/demo (când backend-ul nu rulează)
@@ -377,11 +426,12 @@ export const documentsApi = {
 
   async getFavoriteDocuments(): Promise<AcademicDocument[]> {
     try {
-      const response = await fetch(`${API_BASE_URL}/documents/favorites`, {
+      const response = await fetch(`${API_BASE_URL}/documents/favorites/me`, {
         headers: getAuthHeaders(),
       });
       if (!response.ok) throw new Error('Favorites endpoint unavailable');
       const items: AcademicDocument[] = await response.json();
+      writeFavoriteIds(items.map((doc) => doc.id));
       return items.map((doc) => ({ ...enrichDocumentState(doc), isFavorite: true }));
     } catch {
       const favoriteIds = readFavoriteIds();
@@ -415,13 +465,14 @@ export const documentsApi = {
     rating: number
   ): Promise<{ averageRating: number; ratingCount: number; userRating: number }> {
     try {
-      const response = await fetch(`${API_BASE_URL}/documents/${doc.id}/rate`, {
-        method: 'POST',
+      const response = await fetch(`${API_BASE_URL}/documents/${doc.id}/rating`, {
+        method: 'PUT',
         headers: getAuthHeaders(),
-        body: JSON.stringify({ rating }),
+        body: JSON.stringify({ score: rating }),
       });
       if (response.ok) {
-        return await response.json();
+        const summary: ServerRatingSummary = await response.json();
+        return rememberServerRating(doc.id, summary);
       }
     } catch {
       // Fallback local
@@ -455,10 +506,21 @@ export const documentsApi = {
       const response = await fetch(`${API_BASE_URL}/documents/${doc.id}/report`, {
         method: 'POST',
         headers: getAuthHeaders(),
-        body: JSON.stringify(payload),
+        body: JSON.stringify(toApiReport(payload)),
       });
       if (response.ok) {
-        return await response.json();
+        const saved: { id: string; createdAt: string } = await response.json();
+        const report: DocumentReportRecord = {
+          id: saved.id,
+          documentId: doc.id,
+          documentTitle: doc.title,
+          reason: payload.reason,
+          details: payload.details?.trim() || undefined,
+          status: 'PENDING',
+          createdAt: saved.createdAt,
+        };
+        writeReports([report, ...readReports()]);
+        return report;
       }
     } catch {
       // Fallback local
@@ -520,14 +582,20 @@ export const documentsApi = {
 
   async downloadDocument(doc: AcademicDocument): Promise<AcademicDocument> {
     try {
-      const response = await fetch(`${API_BASE_URL}/documents/${doc.id}/download`);
+      const response = await fetch(`${API_BASE_URL}/documents/${doc.id}/file`);
       if (!response.ok) throw new Error('Download endpoint unavailable');
 
-      const { url }: { url: string } = await response.json();
-      window.open(url, '_blank', 'noopener,noreferrer');
+      const blob = await response.blob();
+      saveBlob(blob, downloadFileName(doc));
 
       return { ...doc, downloadCount: doc.downloadCount + 1 };
-    } catch {
+    } catch (error) {
+      const isLocalDocument =
+        uploadedFilesStore.has(doc.id) || mockDocuments.some((item) => item.id === doc.id);
+      if (!isLocalDocument) {
+        throw error instanceof Error ? error : new Error('Descărcarea a eșuat.');
+      }
+
       mockDocuments = mockDocuments.map((item) =>
         item.id === doc.id ? { ...item, downloadCount: item.downloadCount + 1 } : item
       );
@@ -538,16 +606,29 @@ export const documentsApi = {
         ? realUploadedFile.name
         : `${doc.title.replace(/[^a-zA-Z0-9-_ ]/g, '').trim() || 'document'}.pdf`;
 
-      const objectUrl = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = objectUrl;
-      link.download = fileName;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(objectUrl);
+      saveBlob(blob, fileName);
 
       return { ...doc, downloadCount: doc.downloadCount + 1 };
     }
   },
 };
+
+export function downloadFileName(doc: AcademicDocument): string {
+  const base =
+    doc.title
+      .replace(/[\\/:*?"<>|]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim() || 'document';
+  return `${base}.${doc.fileType || 'pdf'}`;
+}
+
+function saveBlob(blob: Blob, fileName: string): void {
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = objectUrl;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+}

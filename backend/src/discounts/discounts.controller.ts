@@ -10,6 +10,8 @@ import {
     Post,
     Query,
     UseGuards,
+    UsePipes,
+    ValidationPipe,
 } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -23,6 +25,7 @@ import { UpdateDiscountDto } from './dto/update-discount.dto';
 
 @ApiTags('discounts')
 @Controller('discounts')
+@UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
 export class DiscountsController {
     constructor(private readonly discountsService: DiscountsService) {}
 

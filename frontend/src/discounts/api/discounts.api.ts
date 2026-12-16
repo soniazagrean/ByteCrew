@@ -1,6 +1,6 @@
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
-export type DiscountCategory = 'FOOD' | 'TECH' | 'BOOKS' | 'GYM';
+export type DiscountCategory = 'FOOD' | 'TECH' | 'BOOKS' | 'FITNESS';
 
 export interface DiscountItem {
   id: string;
@@ -40,7 +40,7 @@ export interface UpsertDiscountPayload {
   expiresAt: string;
 }
 
-const STORAGE_KEY = 'bytecrew_student_discounts_v1';
+const STORAGE_KEY = 'bytecrew_student_discounts_v2';
 
 const SEED_DISCOUNTS: DiscountItem[] = [
   {
@@ -83,7 +83,7 @@ const SEED_DISCOUNTS: DiscountItem[] = [
     id: 'disc-ubb-gym-1',
     title: '30% reducere la abonamentul lunar Full Fitness & Piscină',
     partner: '18 Gym & World Class Student',
-    category: 'GYM',
+    category: 'FITNESS',
     percentage: 30,
     promoCode: 'UBBFIT30',
     location: 'Str. Teodor Mihali 58 / Zorilor / Mărăști',
@@ -131,7 +131,7 @@ const SEED_DISCOUNTS: DiscountItem[] = [
     id: 'disc-ubb-gym-2',
     title: '25% reducere la abonamentul de escaladă și bouldering',
     partner: 'Centrala Escaladă Cluj',
-    category: 'GYM',
+    category: 'FITNESS',
     percentage: 25,
     promoCode: 'CLIMBUBB25',
     location: 'Str. Henri Barbusse 59-61, Cluj-Napoca',

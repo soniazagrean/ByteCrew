@@ -49,7 +49,7 @@ export class ReelsApiError extends Error {
 function getAuthHeaders(): Headers {
     const headers = new Headers();
     const token =
-        localStorage.getItem('accessToken') || localStorage.getItem('token');
+        localStorage.getItem('access_token') || localStorage.getItem('token');
     if (token) {
         headers.set('Authorization', `Bearer ${token}`);
     }

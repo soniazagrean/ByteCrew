@@ -56,7 +56,7 @@ export const announcementsApi = {
         const headers = new Headers();
         const token =
             accessToken ||
-            localStorage.getItem('accessToken') ||
+            localStorage.getItem('access_token') ||
             localStorage.getItem('token');
 
         if (token) {
