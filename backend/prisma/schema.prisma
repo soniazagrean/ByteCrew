@@ -183,6 +183,7 @@ model Reel {
 
   comments ReelComment[]
   reports  ReelReport[]
+  likes    ReelLike[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -219,6 +220,17 @@ model ReelReport {
 
   @@unique([reelId, reporterId])
   @@index([status, createdAt])
+}
+
+model ReelLike {
+  reelId String
+  reel   Reel   @relation(fields: [reelId], references: [id], onDelete: Cascade)
+  userId String
+
+  createdAt DateTime @default(now())
+
+  @@id([reelId, userId])
+  @@index([userId])
 }
 
 model Expense {
