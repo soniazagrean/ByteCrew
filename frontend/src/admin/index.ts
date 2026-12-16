@@ -5,3 +5,4 @@ export { AdminDashboardPage } from './pages/AdminDashboardPage';
 export { UserTablePage } from './pages/UserTablePage';
 export { ReportQueuePage } from './pages/ReportQueuePage';
 export { AuditLogPage } from './pages/AuditLogPage';
+export { ReelModerationPage } from './pages/ReelModerationPage';

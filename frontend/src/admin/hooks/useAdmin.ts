@@ -1,5 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { adminApi, AdminUserRole, ReportedContentType } from '../api/admin.api';
+import {
+  adminApi,
+  AdminUserRole,
+  ReelModerationAction,
+  ReelModerationView,
+  ReportedContentType,
+} from '../api/admin.api';
 
 const ADMIN_KEY = ['admin'] as const;
 
@@ -13,6 +19,10 @@ export function useOpenReports() {
 
 export function useAuditLog() {
   return useQuery({ queryKey: [...ADMIN_KEY, 'audit-log'], queryFn: adminApi.listAuditLog, staleTime: 0 });
+}
+
+export function useModeratedReels(view: ReelModerationView) {
+  return useQuery({ queryKey: [...ADMIN_KEY, 'reels', view], queryFn: () => adminApi.listReels(view), staleTime: 0 });
 }
 
 // Orice acțiune de admin schimbă și jurnalul de audit, așa că reîncărcăm toate datele de admin
@@ -40,5 +50,17 @@ export function useReviewReport() {
   return useAdminMutation(
     ({ type, reportId, removeContent }: { type: ReportedContentType; reportId: string; removeContent: boolean }) =>
       adminApi.reviewReport(type, reportId, removeContent),
+  );
+}
+
+export function useModerateReel() {
+  return useAdminMutation(({ reelId, action }: { reelId: string; action: ReelModerationAction }) =>
+    adminApi.moderateReel(reelId, action),
+  );
+}
+
+export function useWarnAuthor() {
+  return useAdminMutation(({ reelId, message }: { reelId: string; message: string }) =>
+    adminApi.warnAuthor(reelId, message),
   );
 }

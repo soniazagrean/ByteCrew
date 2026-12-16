@@ -2,10 +2,19 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 
-export type AuditAction = 'user_banned' | 'user_unbanned' | 'role_changed' | 'report_dismissed' | 'content_removed';
+export type AuditAction =
+  | 'user_banned'
+  | 'user_unbanned'
+  | 'user_warned'
+  | 'role_changed'
+  | 'report_dismissed'
+  | 'content_removed'
+  | 'reel_hidden'
+  | 'reel_removed'
+  | 'reel_restored';
 export type AuditTarget = 'user' | 'document' | 'reel';
 
-/** Records admin actions (ban, role change, report review) for the audit log view. */
+/** Records admin actions (ban, role change, report review, reel moderation) for the audit log view. */
 @Injectable()
 export class AuditLogService {
   constructor(private readonly prisma: PrismaService) {}
