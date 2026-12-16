@@ -23,7 +23,7 @@ import { CommentsModerationService } from './comments-moderation.service';
 import { CommentDto, CreateCommentDto, ListCommentsDto, PaginatedCommentsDto } from './dto/comment.dto';
 import { CreateReelDto, CreateReelUploadDto } from './dto/create-reel.dto';
 import { ListReelsDto } from './dto/list-reels.dto';
-import { PaginatedReelsDto, ReelResponseDto } from './dto/reel-response.dto';
+import { PaginatedReelsDto, ReelLikeResponseDto, ReelResponseDto } from './dto/reel-response.dto';
 import { ReelReportDto, ReportReelDto } from './dto/report-reel.dto';
 import { ReelsService } from './reels.service';
 import { ReelFilePipe } from './upload/reel-file.pipe';
@@ -55,13 +55,24 @@ export class ReelsController {
   }
 
   @Get()
-  list(@Query() query: ListReelsDto): Promise<PaginatedReelsDto> {
-    return this.reelsService.list(query);
+  list(@CurrentUser() user: AuthUser, @Query() query: ListReelsDto): Promise<PaginatedReelsDto> {
+    return this.reelsService.list(query, user.id);
   }
 
   @Get(':id')
-  findOne(@Param('id', ParseUUIDPipe) id: string): Promise<ReelResponseDto> {
-    return this.reelsService.findOne(id);
+  findOne(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string): Promise<ReelResponseDto> {
+    return this.reelsService.findOne(id, user.id);
+  }
+
+  @Post(':id/like')
+  @HttpCode(HttpStatus.OK)
+  like(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string): Promise<ReelLikeResponseDto> {
+    return this.reelsService.setLiked(id, user.id, true);
+  }
+
+  @Delete(':id/like')
+  unlike(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string): Promise<ReelLikeResponseDto> {
+    return this.reelsService.setLiked(id, user.id, false);
   }
 
   @Delete(':id')
