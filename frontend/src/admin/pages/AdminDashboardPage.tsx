@@ -2,12 +2,14 @@ import React from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAdminUsers, useOpenReports } from '../hooks/useAdmin';
 import { AuditLogPage } from './AuditLogPage';
+import { ReelModerationPage } from './ReelModerationPage';
 import { ReportQueuePage } from './ReportQueuePage';
 import { UserTablePage } from './UserTablePage';
 
 const TABS = [
   { id: 'users', label: 'Utilizatori', Page: UserTablePage },
   { id: 'reports', label: 'Raportări', Page: ReportQueuePage },
+  { id: 'reels', label: 'Moderare Reels', Page: ReelModerationPage },
   { id: 'audit', label: 'Jurnal de audit', Page: AuditLogPage },
 ] as const;
 
@@ -31,7 +33,7 @@ export function AdminDashboardPage() {
       <div>
         <h1 className="text-2xl font-bold text-slate-900">Panou de administrare</h1>
         <p className="mt-1 text-sm text-slate-500">
-          Gestionează utilizatorii, verifică raportările și urmărește acțiunile administratorilor.
+          Gestionează utilizatorii, verifică raportările, moderează reels și urmărește acțiunile administratorilor.
         </p>
       </div>
 
