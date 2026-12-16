@@ -34,6 +34,34 @@ export interface ReelLikeState {
     likedByMe: boolean;
 }
 
+export const REEL_COMMENT_MAX_LENGTH = 500;
+export const REEL_REPORT_DETAILS_MAX_LENGTH = 500;
+
+export interface ReelComment {
+    id: string;
+    reelId: string;
+    authorId: string;
+    authorName: string | null;
+    body: string;
+    createdAt: string;
+}
+
+export interface PaginatedCommentsResponse {
+    items: ReelComment[];
+    nextCursor: string | null;
+}
+
+export type ReelReportReason =
+    | 'spam'
+    | 'harassment'
+    | 'hate_speech'
+    | 'nudity'
+    | 'violence'
+    | 'self_harm'
+    | 'misinformation'
+    | 'copyright'
+    | 'other';
+
 export interface PaginatedReelsResponse {
     items: CampusReel[];
     nextCursor: string | null;
@@ -156,5 +184,32 @@ export const reelsApi = {
 
     setLiked(reelId: string, liked: boolean): Promise<ReelLikeState> {
         return request<ReelLikeState>(`/reels/${reelId}/like`, { method: liked ? 'POST' : 'DELETE' });
+    },
+
+    listComments(reelId: string, cursor?: string): Promise<PaginatedCommentsResponse> {
+        const qs = cursor ? `?limit=20&cursor=${cursor}` : '?limit=20';
+        return request<PaginatedCommentsResponse>(`/reels/${reelId}/comments${qs}`);
+    },
+
+    addComment(reelId: string, body: string): Promise<ReelComment> {
+        return request<ReelComment>(`/reels/${reelId}/comments`, {
+            method: 'POST',
+            body: JSON.stringify({ body }),
+        });
+    },
+
+    deleteComment(reelId: string, commentId: string): Promise<void> {
+        return request<void>(`/reels/${reelId}/comments/${commentId}`, { method: 'DELETE' });
+    },
+
+    reportReel(reelId: string, reason: ReelReportReason, details?: string): Promise<void> {
+        return request<void>(`/reels/${reelId}/reports`, {
+            method: 'POST',
+            body: JSON.stringify({ reason, ...(details ? { details } : {}) }),
+        });
+    },
+
+    deleteReel(reelId: string): Promise<void> {
+        return request<void>(`/reels/${reelId}`, { method: 'DELETE' });
     },
 };

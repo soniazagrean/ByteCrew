@@ -39,6 +39,9 @@ export class CommentDto {
   @ApiProperty()
   authorId!: string;
 
+  @ApiProperty({ nullable: true, type: String, description: 'Public handle of the author (email before the @)', example: 'ion.pop' })
+  authorName!: string | null;
+
   @ApiProperty()
   body!: string;
 

@@ -3,6 +3,9 @@ import { useReels } from '../hooks/useReels';
 import { useAuth } from '../../auth';
 import { ReelVideoCard } from '../components/ReelVideoCard';
 import { ReelUploadModal } from '../components/ReelUploadModal';
+import { CommentsSheet } from '../components/CommentsSheet';
+import { ReportReelDialog } from '../components/ReportReelDialog';
+import { CampusReel, reelsApi } from '../api/reels.api';
 
 export function ReelsPlayerPage() {
   const {
@@ -11,6 +14,8 @@ export function ReelsPlayerPage() {
     errorMessage,
     loadMore,
     prependReel,
+    updateReel,
+    removeReel,
     toggleLike,
   } = useReels();
   const { user } = useAuth();
@@ -18,6 +23,30 @@ export function ReelsPlayerPage() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [isMuted, setIsMuted] = useState(true);
   const [isUploadOpen, setIsUploadOpen] = useState(false);
+
+  const [commentsReelId, setCommentsReelId] = useState<string | null>(null);
+  const [reportedReel, setReportedReel] = useState<CampusReel | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const commentsReel = reels.find((r) => r.id === commentsReelId) ?? null;
+  const isOverlayOpen = isUploadOpen || Boolean(commentsReel) || Boolean(reportedReel);
+  const closeComments = useCallback(() => setCommentsReelId(null), []);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), 3500);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  const handleDelete = async (reel: CampusReel) => {
+    if (!window.confirm('Ștergi definitiv acest reel? Comentariile și raportările lui vor fi șterse.')) return;
+    try {
+      await reelsApi.deleteReel(reel.id);
+      removeReel(reel.id);
+      setNotice('Reel-ul a fost șters.');
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : 'Reel-ul nu a putut fi șters.');
+    }
+  };
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const slideRefs = useRef<Array<HTMLDivElement | null>>([]);
@@ -66,7 +95,7 @@ export function ReelsPlayerPage() {
   // Navigare din tastatură (ArrowUp / ArrowDown)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (isUploadOpen) return;
+      if (isOverlayOpen) return;
       if (e.key === 'ArrowDown') {
         e.preventDefault();
         scrollToIndex(activeIndex + 1);
@@ -77,7 +106,7 @@ export function ReelsPlayerPage() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeIndex, isUploadOpen, scrollToIndex]);
+  }, [activeIndex, isOverlayOpen, scrollToIndex]);
 
   // Suport explicit pentru gesturi de swipe vertical
   const handleTouchStart = (e: React.TouchEvent) => {
@@ -149,6 +178,9 @@ export function ReelsPlayerPage() {
                         isMuted={isMuted}
                         onToggleMute={() => setIsMuted((prev) => !prev)}
                         onToggleLike={(target) => void toggleLike(target)}
+                        onOpenComments={(target) => setCommentsReelId(target.id)}
+                        onReport={setReportedReel}
+                        onDelete={(target) => void handleDelete(target)}
                         currentUserId={user?.id}
                     />
                   </div>
@@ -179,6 +211,21 @@ export function ReelsPlayerPage() {
               </button>
             </div>
         )}
+
+        {notice && (
+            <div className="absolute bottom-6 left-1/2 z-30 -translate-x-1/2 rounded-full bg-black/75 px-4 py-2 text-xs font-medium text-white backdrop-blur-md">
+              {notice}
+            </div>
+        )}
+
+        <CommentsSheet
+            reel={commentsReel}
+            currentUserId={user?.id}
+            onClose={closeComments}
+            onCountChange={(id, commentCount) => updateReel(id, { commentCount })}
+        />
+
+        <ReportReelDialog reel={reportedReel} onClose={() => setReportedReel(null)} />
 
         <ReelUploadModal
             isOpen={isUploadOpen}

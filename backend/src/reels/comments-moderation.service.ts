@@ -8,14 +8,16 @@ import {
 } from '@nestjs/common';
 import { Prisma, Reel, ReelComment, ReelReport, ReelStatus } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
+import { authorNames } from './author-names';
 import { CommentDto, ListCommentsDto, PaginatedCommentsDto } from './dto/comment.dto';
 import { ReelReportDto, ReportReelDto } from './dto/report-reel.dto';
 
-export function toCommentDto(comment: ReelComment): CommentDto {
+export function toCommentDto(comment: ReelComment, authorName: string | null = null): CommentDto {
   return {
     id: comment.id,
     reelId: comment.reelId,
     authorId: comment.authorId,
+    authorName,
     body: comment.body,
     createdAt: comment.createdAt,
   };
@@ -41,11 +43,14 @@ export class CommentsModerationService {
 
   async addComment(reelId: string, authorId: string, body: string): Promise<CommentDto> {
     await this.requireVisibleReel(reelId);
+    let comment: ReelComment;
     try {
-      return toCommentDto(await this.prisma.reelComment.create({ data: { reelId, authorId, body } }));
+      comment = await this.prisma.reelComment.create({ data: { reelId, authorId, body } });
     } catch (error) {
       throw reelGoneOr(error);
     }
+    const names = await authorNames(this.prisma, [authorId]);
+    return toCommentDto(comment, names.get(authorId) ?? null);
   }
 
   async listComments(reelId: string, query: ListCommentsDto): Promise<PaginatedCommentsDto> {
@@ -58,8 +63,9 @@ export class CommentsModerationService {
       ...(query.cursor && { cursor: { id: query.cursor }, skip: 1 }),
     });
     const items = rows.slice(0, limit);
+    const names = await authorNames(this.prisma, items.map((comment) => comment.authorId));
     return {
-      items: items.map(toCommentDto),
+      items: items.map((comment) => toCommentDto(comment, names.get(comment.authorId) ?? null)),
       nextCursor: rows.length > limit ? items[items.length - 1].id : null,
     };
   }
