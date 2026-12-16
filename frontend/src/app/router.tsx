@@ -9,9 +9,10 @@ import { LoginPage, SignUpPage, ProfilePage, useAuth } from '../auth';
 import { EventsBoardPage } from '../events';
 import {AssistantWidget} from '../assistant';
 import { ReelsPlayerPage } from '../reels';
-import { ScraperSourcesPage } from '../admin';
+import { AdminDashboardPage, ScraperSourcesPage } from '../admin';
 import { SettingsPage, PrivacyPage } from '../settings';
 import { NotificationCenterPage, NotificationBell } from '../notifications';
+import { RoleGuard } from '../shared/routes/RoleGuard';
 
 function TopNavBar() {
   const { user, isAuthenticated, logout } = useAuth();
@@ -119,7 +120,7 @@ function TopNavBar() {
               {user.role === 'admin' && (
                 <>
                   <NavLink
-                    to="/admin/scraper-sources"
+                    to="/admin"
                     title="Administrare"
                     className={({ isActive }) =>
                       `inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
@@ -252,6 +253,14 @@ export function AppRouter() {
           <Route path="/settings/privacy" element={<PrivacyPage />} />
           <Route path="/budget/analytics" element={<SpendingAnalyticsPage/>} />
           <Route path="/notifications" element={<NotificationCenterPage />} />
+          <Route
+            path="/admin"
+            element={
+              <RoleGuard role="admin">
+                <AdminDashboardPage />
+              </RoleGuard>
+            }
+          />
         </Routes>
       </div>
       <AssistantWidget />
