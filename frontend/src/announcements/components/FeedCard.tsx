@@ -48,6 +48,14 @@ function isRecentAnnouncement(publishedAt: string, hoursThreshold = 48): boolean
     return diffMs >= -24 * 60 * 60 * 1000 && diffMs <= thresholdMs;
 }
 
+export function sourceLabel(announcement: Pick<AnnouncementItem, 'url'>): string {
+    try {
+        return new URL(announcement.url).hostname.replace(/^www\./, '');
+    } catch {
+        return 'Sursă oficială';
+    }
+}
+
 function formatDate(dateString: string): string {
     const date = new Date(dateString);
     if (Number.isNaN(date.getTime())) return dateString;
@@ -132,7 +140,7 @@ export function FeedCard({ announcement, isNew, onToggleBookmark, isBookmarkPend
             {/* Footer card: Link către sursa originală */}
             <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
         <span className="truncate text-xs text-slate-400">
-          {announcement.source || 'Sursă oficială'}
+          {sourceLabel(announcement)}
         </span>
 
                 <a
