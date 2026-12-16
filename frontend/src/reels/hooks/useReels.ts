@@ -126,6 +126,10 @@ export function useReels() {
         setReels((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
     }, []);
 
+    const removeReel = useCallback((id: string) => {
+        setReels((prev) => prev.filter((r) => r.id !== id));
+    }, []);
+
     // Optimistic: actualizăm imediat contorul și revenim dacă cererea eșuează
     const toggleLike = useCallback(
         async (reel: CampusReel) => {
@@ -151,6 +155,7 @@ export function useReels() {
         loadMore,
         prependReel,
         updateReel,
+        removeReel,
         toggleLike,
         refresh: fetchInitial,
     };
