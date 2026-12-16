@@ -1,13 +1,36 @@
-import { Body, Controller, Get, Param, ParseEnumPipe, Patch, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseEnumPipe,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+  UsePipes,
+  ValidationPipe,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
-import { IsBoolean, IsEnum, IsOptional } from 'class-validator';
+import { Transform } from 'class-transformer';
+import { IsBoolean, IsEnum, IsIn, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
 import { AuthUser, CurrentUser } from '../common/decorators/current-user.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { AdminService } from './admin.service';
 import { AuditLogService } from './audit-log.service';
+import {
+  REEL_MODERATION_ACTIONS,
+  REEL_MODERATION_VIEWS,
+  ReelModerationAction,
+  ReelModerationService,
+  ReelModerationView,
+} from './reel-moderation.service';
 
 class BanDto {
   @IsBoolean()
@@ -25,15 +48,36 @@ class ReviewReportDto {
   removeContent?: boolean;
 }
 
+class ReelModerationQueryDto {
+  @IsOptional()
+  @IsIn(REEL_MODERATION_VIEWS)
+  view?: ReelModerationView;
+}
+
+class ModerateReelDto {
+  @IsIn(REEL_MODERATION_ACTIONS)
+  action!: ReelModerationAction;
+}
+
+class WarnAuthorDto {
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(500)
+  message!: string;
+}
+
 @ApiTags('admin')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(UserRole.admin)
 @Controller('admin')
+@UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
 export class AdminController {
   constructor(
     private readonly admin: AdminService,
     private readonly audit: AuditLogService,
+    private readonly reelModeration: ReelModerationService,
   ) {}
 
   @Get('access-check')
@@ -81,5 +125,24 @@ export class AdminController {
   @ApiOperation({ summary: 'List recent admin actions, newest first' })
   listAuditLog() {
     return this.audit.list();
+  }
+
+  @Get('reels')
+  @ApiOperation({ summary: 'List reels for moderation: flagged (default), hidden, removed or all' })
+  listReels(@Query() query: ReelModerationQueryDto) {
+    return this.reelModeration.list(query.view ?? 'flagged');
+  }
+
+  @Patch('reels/:id')
+  @ApiOperation({ summary: 'Hide, remove or restore a reel; closes its open reports' })
+  moderateReel(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ModerateReelDto) {
+    return this.reelModeration.moderate(user.id, id, dto.action);
+  }
+
+  @Post('reels/:id/warn')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({ summary: "Send a warning notification to the reel's author" })
+  warnAuthor(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: WarnAuthorDto) {
+    return this.reelModeration.warnAuthor(user.id, id, dto.message);
   }
 }

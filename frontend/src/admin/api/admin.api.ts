@@ -39,6 +39,24 @@ export interface OpenReports {
   reels: ReelReport[];
 }
 
+export type ReelModerationView = 'flagged' | 'hidden' | 'removed' | 'all';
+export type ReelModerationAction = 'hide' | 'remove' | 'restore';
+
+export interface ModeratedReel {
+  id: string;
+  caption: string | null;
+  status: 'visible' | 'hidden' | 'removed';
+  reportCount: number;
+  flaggedAt: string | null;
+  durationSeconds: number;
+  commentCount: number;
+  createdAt: string;
+  author: { id: string; email: string | null; warnings: number };
+  openReports: Array<{ id: string; reason: string; details: string | null; createdAt: string }>;
+  videoUrl: string | null;
+  thumbnailUrl: string | null;
+}
+
 export interface AuditLogEntry {
   id: string;
   adminId: string | null;
@@ -108,4 +126,18 @@ export const adminApi = {
     }),
 
   listAuditLog: () => request<AuditLogEntry[]>('/admin/audit-log'),
+
+  listReels: (view: ReelModerationView) => request<ModeratedReel[]>(`/admin/reels?view=${view}`),
+
+  moderateReel: (reelId: string, action: ReelModerationAction) =>
+    request<{ id: string; status: string }>(`/admin/reels/${reelId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ action }),
+    }),
+
+  warnAuthor: (reelId: string, message: string) =>
+    request<{ warned: boolean }>(`/admin/reels/${reelId}/warn`, {
+      method: 'POST',
+      body: JSON.stringify({ message }),
+    }),
 };
