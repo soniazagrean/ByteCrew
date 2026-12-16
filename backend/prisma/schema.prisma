@@ -79,6 +79,23 @@ model User {
   notifications          Notification[]
   notificationPreference NotificationPreference?
   settings               UserSettings?
+  adminAuditLogs         AdminAuditLog[]
+}
+
+/// One row per admin action (ban, role change, report review), shown in the admin audit log.
+model AdminAuditLog {
+  id         String   @id @default(uuid())
+  adminId    String?
+  admin      User?    @relation(fields: [adminId], references: [id], onDelete: SetNull)
+  /// user_banned, user_unbanned, role_changed, report_dismissed, content_removed, ...
+  action     String
+  targetType String
+  targetId   String
+  details    Json?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([targetType, targetId])
 }
 
 /// One row per issued refresh token, so logout and rotation can revoke it.
