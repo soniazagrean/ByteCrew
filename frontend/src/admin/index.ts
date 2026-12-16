@@ -1,1 +1,4 @@
-// barrel — filled in once pages exist
+export { AdminDashboardPage } from './pages/AdminDashboardPage';
+export { UserTablePage } from './pages/UserTablePage';
+export { ReportQueuePage } from './pages/ReportQueuePage';
+export { AuditLogPage } from './pages/AuditLogPage';

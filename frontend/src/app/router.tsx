@@ -9,6 +9,8 @@ import { LoginPage, SignUpPage, ProfilePage, useAuth } from '../auth';
 import { EventsBoardPage } from '../events';
 import { ChatPage } from '../assistant';
 import { ReelsPlayerPage } from '../reels';
+import { AdminDashboardPage } from '../admin';
+import { RoleGuard } from '../shared/routes/RoleGuard';
 
 function TopNavBar() {
   const { user, isAuthenticated, logout } = useAuth();
@@ -120,6 +122,20 @@ function TopNavBar() {
           >
             Reels
           </NavLink>
+          {user?.role === 'admin' && (
+            <NavLink
+              to="/admin"
+              className={({ isActive }) =>
+                `rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                  isActive
+                    ? 'bg-indigo-50 text-indigo-700'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                }`
+              }
+            >
+              Admin
+            </NavLink>
+          )}
         </nav>
 
         <div className="flex items-center gap-2">
@@ -212,6 +228,14 @@ export function AppRouter() {
           <Route path="/events" element={<EventsBoardPage />} />
           <Route path="/assistant" element={<ChatPage />} />
           <Route path="/reels" element={<ReelsPlayerPage />} />
+          <Route
+            path="/admin"
+            element={
+              <RoleGuard role="admin">
+                <AdminDashboardPage />
+              </RoleGuard>
+            }
+          />
         </Routes>
       </div>
     </BrowserRouter>
