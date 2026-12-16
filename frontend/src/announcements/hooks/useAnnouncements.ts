@@ -59,6 +59,12 @@ export function useAnnouncements(initialParams: AnnouncementQueryParams = { page
         void fetchAnnouncements();
     }, [fetchAnnouncements]);
 
+    const setBookmarked = useCallback((announcementId: string, isBookmarked: boolean) => {
+        setAnnouncements((previous) =>
+            previous.map((item) => (item.id === announcementId ? { ...item, isBookmarked } : item)),
+        );
+    }, []);
+
     return {
         announcements,
         pagination,
@@ -67,5 +73,6 @@ export function useAnnouncements(initialParams: AnnouncementQueryParams = { page
         params,
         setParams,
         refresh: fetchAnnouncements,
+        setBookmarked,
     };
 }

@@ -3,7 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate, NavLink, Link } from 'react-rou
 import { DocumentCatalogPage } from '../documents';
 import { GpaCalculatorPage } from '../gpa';
 import { BudgetDashboardPage } from '../budget';
-import { AnnouncementsFeedPage } from '../announcements';
+import { AnnouncementsFeedPage, SavedAnnouncementsPage } from '../announcements';
 import { DiscountsDirectoryPage } from '../discounts';
 import { LoginPage, SignUpPage, ProfilePage, useAuth } from '../auth';
 import { EventsBoardPage } from '../events';
@@ -208,6 +208,7 @@ export function AppRouter() {
           <Route path="/gpa" element={<GpaCalculatorPage />} />
           <Route path="/budget" element={<BudgetDashboardPage />} />
           <Route path="/announcements" element={<AnnouncementsFeedPage />} />
+          <Route path="/announcements/saved" element={<SavedAnnouncementsPage />} />
           <Route path="/discounts" element={<DiscountsDirectoryPage />} />
           <Route path="/events" element={<EventsBoardPage />} />
           <Route path="/assistant" element={<ChatPage />} />
