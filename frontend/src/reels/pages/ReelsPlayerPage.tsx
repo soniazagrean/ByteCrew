@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { useReels } from '../hooks/useReels';
+import { useAuth } from '../../auth';
 import { ReelVideoCard } from '../components/ReelVideoCard';
 import { ReelUploadModal } from '../components/ReelUploadModal';
 
@@ -10,7 +11,9 @@ export function ReelsPlayerPage() {
     errorMessage,
     loadMore,
     prependReel,
+    toggleLike,
   } = useReels();
+  const { user } = useAuth();
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [isMuted, setIsMuted] = useState(true);
@@ -145,6 +148,8 @@ export function ReelsPlayerPage() {
                         isActive={index === activeIndex}
                         isMuted={isMuted}
                         onToggleMute={() => setIsMuted((prev) => !prev)}
+                        onToggleLike={(target) => void toggleLike(target)}
+                        currentUserId={user?.id}
                     />
                   </div>
               ))}

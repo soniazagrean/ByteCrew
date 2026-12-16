@@ -14,6 +14,7 @@ export const REEL_UPLOAD_CONSTRAINTS = {
 export interface CampusReel {
     id: string;
     authorId: string;
+    authorName: string | null;
     caption: string | null;
     videoUrl: string;
     thumbnailUrl: string;
@@ -23,7 +24,14 @@ export interface CampusReel {
     sizeBytes: number;
     originalSizeBytes: number;
     commentCount: number;
+    likeCount: number;
+    likedByMe: boolean;
     createdAt: string;
+}
+
+export interface ReelLikeState {
+    likeCount: number;
+    likedByMe: boolean;
 }
 
 export interface PaginatedReelsResponse {
@@ -49,11 +57,42 @@ export class ReelsApiError extends Error {
 function getAuthHeaders(): Headers {
     const headers = new Headers();
     const token =
-        localStorage.getItem('accessToken') || localStorage.getItem('token');
+        localStorage.getItem('access_token') || localStorage.getItem('token');
     if (token) {
         headers.set('Authorization', `Bearer ${token}`);
     }
     return headers;
+}
+
+async function errorMessage(response: Response, fallback: string): Promise<string> {
+    try {
+        const err = (await response.json()) as { message?: string | string[] };
+        if (Array.isArray(err.message)) return err.message.join(', ');
+        if (typeof err.message === 'string') return err.message;
+    } catch {
+        // ignore non-JSON body
+    }
+    return fallback;
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+    const headers = getAuthHeaders();
+    if (init.body) headers.set('Content-Type', 'application/json');
+
+    let response: Response;
+    try {
+        response = await fetch(`${API_BASE_URL}${path}`, { ...init, headers });
+    } catch {
+        throw new ReelsApiError('Serverul nu este disponibil.', 0);
+    }
+
+    if (!response.ok) {
+        throw new ReelsApiError(
+            await errorMessage(response, `Cererea a eșuat (${response.status}).`),
+            response.status,
+        );
+    }
+    return (response.status === 204 ? undefined : await response.json()) as T;
 }
 
 export const reelsApi = {
@@ -113,5 +152,9 @@ export const reelsApi = {
         }
 
         return (await response.json()) as CampusReel;
+    },
+
+    setLiked(reelId: string, liked: boolean): Promise<ReelLikeState> {
+        return request<ReelLikeState>(`/reels/${reelId}/like`, { method: liked ? 'POST' : 'DELETE' });
     },
 };

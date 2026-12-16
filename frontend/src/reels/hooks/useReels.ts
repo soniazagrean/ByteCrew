@@ -5,6 +5,7 @@ const FALLBACK_REELS: CampusReel[] = [
     {
         id: 'demo-reel-1',
         authorId: 'student-fmi-01',
+        authorName: 'ana.popescu',
         caption: 'Tur rapid prin campus și pregătirile pentru ByteCrew Winter Hackathon 🚀 #UBB #CampusLife',
         videoUrl: 'https://assets.mixkit.co/videos/preview/mixkit-students-walking-in-a-university-campus-4519-large.mp4',
         thumbnailUrl: '',
@@ -14,11 +15,14 @@ const FALLBACK_REELS: CampusReel[] = [
         sizeBytes: 2_450_000,
         originalSizeBytes: 5_100_000,
         commentCount: 12,
+        likeCount: 48,
+        likedByMe: false,
         createdAt: '2026-12-03T10:30:00.000Z',
     },
     {
         id: 'demo-reel-2',
         authorId: 'student-hermes-02',
+        authorName: 'mihai.ionescu',
         caption: 'Sesiune de coding târzie înainte de deadline-ul la Algoritmică 💻☕',
         videoUrl: 'https://assets.mixkit.co/videos/preview/mixkit-hands-of-a-man-working-on-a-computer-43527-large.mp4',
         thumbnailUrl: '',
@@ -28,11 +32,14 @@ const FALLBACK_REELS: CampusReel[] = [
         sizeBytes: 3_120_000,
         originalSizeBytes: 6_800_000,
         commentCount: 8,
+        likeCount: 31,
+        likedByMe: false,
         createdAt: '2026-12-02T19:15:00.000Z',
     },
     {
         id: 'demo-reel-3',
         authorId: 'student-osubb-03',
+        authorName: 'ioana.dobre',
         caption: 'Atmosfera de la seara de board games din căminul Economica 🎲✨',
         videoUrl: 'https://assets.mixkit.co/videos/preview/mixkit-young-people-having-fun-and-laughing-together-42745-large.mp4',
         thumbnailUrl: '',
@@ -42,6 +49,8 @@ const FALLBACK_REELS: CampusReel[] = [
         sizeBytes: 2_180_000,
         originalSizeBytes: 4_700_000,
         commentCount: 19,
+        likeCount: 76,
+        likedByMe: false,
         createdAt: '2026-12-01T21:00:00.000Z',
     },
 ];
@@ -109,6 +118,25 @@ export function useReels() {
         setReels((prev) => [newReel, ...prev]);
     }, []);
 
+    const updateReel = useCallback((id: string, patch: Partial<CampusReel>) => {
+        setReels((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+    }, []);
+
+    // Optimistic: actualizăm imediat contorul și revenim dacă cererea eșuează
+    const toggleLike = useCallback(
+        async (reel: CampusReel) => {
+            const liked = !reel.likedByMe;
+            updateReel(reel.id, { likedByMe: liked, likeCount: Math.max(0, reel.likeCount + (liked ? 1 : -1)) });
+            if (isOfflineMode || reel.id.startsWith('demo-')) return;
+            try {
+                updateReel(reel.id, await reelsApi.setLiked(reel.id, liked));
+            } catch {
+                updateReel(reel.id, { likedByMe: reel.likedByMe, likeCount: reel.likeCount });
+            }
+        },
+        [isOfflineMode, updateReel],
+    );
+
     return {
         reels,
         nextCursor,
@@ -118,6 +146,8 @@ export function useReels() {
         errorMessage,
         loadMore,
         prependReel,
+        updateReel,
+        toggleLike,
         refresh: fetchInitial,
     };
 }
