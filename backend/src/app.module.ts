@@ -16,6 +16,7 @@ import { SettingsModule } from './settings/settings.module';
 import { AdminModule } from './admin/admin.module';
 import { StorageModule } from './storage/storage.module';
 import { AppController } from './app.controller';
+import { ScheduleModule } from '@nestjs/schedule';
 
 @Module({
   imports: [
@@ -35,6 +36,7 @@ import { AppController } from './app.controller';
     SettingsModule,
     AdminModule,
     StorageModule,
+    ScheduleModule.forRoot(),
   ],
   controllers: [AppController],
 })
