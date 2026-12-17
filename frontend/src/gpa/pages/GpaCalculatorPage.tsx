@@ -280,7 +280,7 @@ export function GpaCalculatorPage() {
 
       {/* Carduri rezumat live */}
       <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-indigo-200 bg-linear-to-br from-indigo-600 to-indigo-700 p-5 text-white shadow-sm">
+        <div className="rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-600 to-indigo-700 p-5 text-white shadow-sm">
           <div className="flex items-center justify-between">
             <p className="text-xs font-medium uppercase tracking-wider text-indigo-100">
               Medie Ponderată Live
