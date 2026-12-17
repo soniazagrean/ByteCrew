@@ -11,6 +11,7 @@ import {AssistantWidget} from '../assistant';
 import { ReelsPlayerPage } from '../reels';
 import { ScraperSourcesPage } from '../admin';
 import { SettingsPage, PrivacyPage } from '../settings';
+import { NotificationCenterPage, NotificationBell } from '../notifications';
 
 function TopNavBar() {
   const { user, isAuthenticated, logout } = useAuth();
@@ -145,6 +146,7 @@ function TopNavBar() {
                   <span className="mx-1 h-6 w-px bg-slate-200" aria-hidden="true" />
                 </>
               )}
+              <NotificationBell />
               <NavLink
                 to="/profile"
                 title="Configurează profilul academic"
@@ -249,6 +251,7 @@ export function AppRouter() {
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/settings/privacy" element={<PrivacyPage />} />
           <Route path="/budget/analytics" element={<SpendingAnalyticsPage/>} />
+          <Route path="/notifications" element={<NotificationCenterPage />} />
         </Routes>
       </div>
       <AssistantWidget />
