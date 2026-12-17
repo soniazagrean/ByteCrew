@@ -64,7 +64,7 @@ export const eventsApi = {
     async getUpcomingEvents(params: EventQueryParams = {}): Promise<PaginatedEventsResponse> {
         const headers = new Headers();
         const token =
-            localStorage.getItem('accessToken') || localStorage.getItem('token');
+            localStorage.getItem('access_token') || localStorage.getItem('token');
         if (token) {
             headers.set('Authorization', `Bearer ${token}`);
         }

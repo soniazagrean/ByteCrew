@@ -106,7 +106,11 @@ export function useReels() {
     }, [nextCursor, isLoadingMore, isOfflineMode]);
 
     const prependReel = useCallback((newReel: CampusReel) => {
-        setReels((prev) => [newReel, ...prev]);
+        setReels((prev) => [
+            newReel,
+            ...prev.filter((reel) => !FALLBACK_REELS.some((demo) => demo.id === reel.id)),
+        ]);
+        setIsOfflineMode(false);
     }, []);
 
     return {

@@ -1,4 +1,4 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import { Controller, Get, Param, Query, UsePipes, ValidationPipe } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { EventQueryDto } from './dto/event-query.dto';
 import { EventsService } from './events.service';
@@ -9,6 +9,7 @@ export class EventsController {
     constructor(private readonly eventsService: EventsService) {}
 
     @Get()
+    @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
     @ApiOperation({
         summary:
             'Fetch upcoming events, hackathons, and social gatherings filtered by type and date',

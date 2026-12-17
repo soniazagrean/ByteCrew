@@ -84,7 +84,7 @@ export function SpendingAnalyticsPage() {
             </div>
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
               <p className="text-xs font-medium text-slate-500">Limită lunară</p>
-              <p className="mt-1 text-2xl font-bold text-slate-900">{monthlyLimit} RON</p>
+              <p className="mt-1 text-2xl font-bold text-slate-900">{monthlyLimit === null ? 'Nesetată' : `${monthlyLimit} RON`}</p>
             </div>
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
               <p className="text-xs font-medium text-slate-500">Categorii active</p>

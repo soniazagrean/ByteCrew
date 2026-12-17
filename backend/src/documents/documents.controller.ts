@@ -10,6 +10,7 @@ import {
   Post,
   Put,
   Query,
+  StreamableFile,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -20,7 +21,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AuthUser, CurrentUser } from '../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
-import { DocumentsService } from './documents.service';
+import { contentDisposition, DocumentsService } from './documents.service';
 import { CreateDocumentDto } from './dto/create-document.dto';
 import {
   DocumentReportResponseDto,
@@ -62,6 +63,16 @@ export class DocumentsController {
   @Get(':id/download')
   getDownloadUrl(@Param('id', ParseUUIDPipe) id: string): Promise<{ url: string }> {
     return this.documentsService.getDownloadUrl(id);
+  }
+
+  @Get(':id/file')
+  async downloadFile(@Param('id', ParseUUIDPipe) id: string): Promise<StreamableFile> {
+    const file = await this.documentsService.getFile(id);
+    return new StreamableFile(file.buffer, {
+      type: file.contentType,
+      disposition: contentDisposition(file.fileName),
+      length: file.buffer.length,
+    });
   }
 
   @Post('upload')

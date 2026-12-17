@@ -27,7 +27,7 @@ const CATEGORY_META: Record<
     badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     accentClass: 'from-emerald-600 to-teal-600',
   },
-  GYM: {
+  FITNESS: {
     label: 'Gym',
     badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',
     accentClass: 'from-rose-600 to-pink-600',

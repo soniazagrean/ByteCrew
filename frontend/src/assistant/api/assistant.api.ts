@@ -68,7 +68,7 @@ export class AssistantApiError extends Error {
 function getAuthHeaders(includeJsonContentType = false): Headers {
     const headers = new Headers();
     const token =
-        localStorage.getItem('accessToken') || localStorage.getItem('token');
+        localStorage.getItem('access_token') || localStorage.getItem('token');
     if (token) {
         headers.set('Authorization', `Bearer ${token}`);
     }
@@ -209,7 +209,8 @@ export const assistantApi = {
             }
 
             if (eventName === 'start') {
-                handlers.onStart?.(parsed as ChatMessage);
+                const startData = parsed as { userMessage?: ChatMessage };
+                handlers.onStart?.(startData.userMessage ?? (parsed as ChatMessage));
             } else if (eventName === 'delta') {
                 const obj = parsed as { delta?: string; text?: string; chunk?: string };
                 const text =
@@ -218,7 +219,8 @@ export const assistantApi = {
                         : obj.delta ?? obj.text ?? obj.chunk ?? '';
                 if (text) handlers.onDelta(text);
             } else if (eventName === 'done') {
-                handlers.onDone?.(parsed as ChatMessage);
+                const doneData = parsed as { message?: ChatMessage };
+                handlers.onDone?.(doneData.message ?? (parsed as ChatMessage));
             } else if (eventName === 'error') {
                 const errObj = parsed as { statusCode?: number; message?: string };
                 handlers.onError?.({

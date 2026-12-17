@@ -19,7 +19,7 @@ export interface CreateExpensePayload {
 export interface MonthlyBudget {
     month: number;
     year: number;
-    limitAmount: number;
+    limitAmount: number | string | null;
 }
 
 export class BudgetApiError extends Error {
