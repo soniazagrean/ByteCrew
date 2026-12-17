@@ -10,6 +10,7 @@ import { EventsBoardPage } from '../events';
 import {AssistantWidget} from '../assistant';
 import { ReelsPlayerPage } from '../reels';
 import { ScraperSourcesPage } from '../admin';
+import { SettingsPage, PrivacyPage } from '../settings';
 
 function TopNavBar() {
   const { user, isAuthenticated, logout } = useAuth();
@@ -169,6 +170,19 @@ function TopNavBar() {
                 </svg>
                 <span>{user.email.split('@')[0]}</span>
               </NavLink>
+              <NavLink
+                  to="/settings"
+                  title="Setări aplicație"
+                  className={({ isActive }) =>
+                      `inline-flex items-center rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
+                          isActive
+                              ? 'bg-indigo-50 text-indigo-700'
+                              : 'bg-slate-100 text-slate-700 hover:bg-indigo-50 hover:text-indigo-700'
+                      }`
+                  }
+              >
+                Setări
+              </NavLink>
               <button
                 type="button"
                 onClick={logout}
@@ -232,6 +246,8 @@ export function AppRouter() {
           <Route path="/events" element={<EventsBoardPage />} />
           <Route path="/reels" element={<ReelsPlayerPage />} />
           <Route path="/admin/scraper-sources" element={<ScraperSourcesPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/settings/privacy" element={<PrivacyPage />} />
         </Routes>
       </div>
       <AssistantWidget />
