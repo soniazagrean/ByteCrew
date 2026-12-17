@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useBudget } from '../hooks/useBudget';
+import {Link} from "react-router-dom";
 
 export function BudgetDashboardPage() {
   const {
@@ -76,6 +77,12 @@ export function BudgetDashboardPage() {
             >
               + Adaugă cheltuială
             </button>
+            <Link
+                to="/budget/analytics"
+                className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50"
+            >
+              Analiză & Grafice
+            </Link>
           </div>
 
           {isDemo && (

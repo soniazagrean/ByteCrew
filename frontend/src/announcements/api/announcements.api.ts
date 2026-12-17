@@ -11,6 +11,11 @@ export interface AnnouncementQueryParams {
     dateTo?: string;
 }
 
+export interface BookmarkQueryParams {
+    page?: number;
+    limit?: number;
+}
+
 export interface AnnouncementPagination {
     page: number;
     limit: number;
@@ -23,6 +28,11 @@ export interface AnnouncementPagination {
 export interface PaginatedAnnouncementsResponse {
     data: AnnouncementItem[];
     pagination: AnnouncementPagination;
+}
+
+export interface BookmarkStatus {
+    announcementId: string;
+    bookmarked: boolean;
 }
 
 export class AnnouncementsApiError extends Error {
@@ -48,38 +58,78 @@ function buildQueryString(params: AnnouncementQueryParams): string {
     return query ? `?${query}` : '';
 }
 
+function authHeaders(accessToken?: string): Headers {
+    const headers = new Headers();
+    const token =
+        accessToken ||
+        localStorage.getItem('access_token') ||
+        localStorage.getItem('token');
+
+    if (token) {
+        headers.set('Authorization', `Bearer ${token}`);
+    }
+    return headers;
+}
+
+async function request<T>(path: string, init: RequestInit = {}, accessToken?: string): Promise<T> {
+    let response: Response;
+    try {
+        response = await fetch(`${API_BASE_URL}${path}`, {
+            ...init,
+            headers: authHeaders(accessToken),
+        });
+    } catch {
+        throw new AnnouncementsApiError('Could not reach the server.', 0);
+    }
+
+    if (!response.ok) {
+        throw new AnnouncementsApiError(
+            `Request failed (${response.status}).`,
+            response.status,
+        );
+    }
+
+    return (await response.json()) as T;
+}
+
 export const announcementsApi = {
-    async getAnnouncements(
+    getAnnouncements(
         params: AnnouncementQueryParams = {},
         accessToken?: string,
     ): Promise<PaginatedAnnouncementsResponse> {
-        const headers = new Headers();
-        const token =
-            accessToken ||
-            localStorage.getItem('access_token') ||
-            localStorage.getItem('token');
+        return request<PaginatedAnnouncementsResponse>(
+            `/announcements${buildQueryString(params)}`,
+            {},
+            accessToken,
+        );
+    },
 
-        if (token) {
-            headers.set('Authorization', `Bearer ${token}`);
-        }
+    getBookmarks(params: BookmarkQueryParams = {}): Promise<PaginatedAnnouncementsResponse> {
+        return request<PaginatedAnnouncementsResponse>(
+            `/announcements/bookmarks${buildQueryString({ page: params.page, limit: params.limit })}`,
+        );
+    },
 
-        let response: Response;
-        try {
-            response = await fetch(
-                `${API_BASE_URL}/announcements${buildQueryString(params)}`,
-                { headers },
-            );
-        } catch {
-            throw new AnnouncementsApiError('Could not reach the server.', 0);
-        }
+    addBookmark(announcementId: string): Promise<BookmarkStatus> {
+        return request<BookmarkStatus>(
+            `/announcements/${encodeURIComponent(announcementId)}/bookmark`,
+            { method: 'POST' },
+        );
+    },
 
-        if (!response.ok) {
-            throw new AnnouncementsApiError(
-                `Request failed (${response.status}).`,
-                response.status,
-            );
-        }
-
-        return (await response.json()) as PaginatedAnnouncementsResponse;
+    removeBookmark(announcementId: string): Promise<BookmarkStatus> {
+        return request<BookmarkStatus>(
+            `/announcements/${encodeURIComponent(announcementId)}/bookmark`,
+            { method: 'DELETE' },
+        );
     },
 };
+
+export function bookmarkErrorMessage(error: unknown): string {
+    if (error instanceof AnnouncementsApiError) {
+        if (error.status === 401) return 'Sesiunea a expirat. Autentifică-te din nou ca să salvezi anunțuri.';
+        if (error.status === 404) return 'Anunțul nu mai există.';
+        if (error.status === 0) return 'Serverul nu răspunde. Încearcă din nou.';
+    }
+    return 'Nu am putut actualiza anunțurile salvate. Încearcă din nou.';
+}

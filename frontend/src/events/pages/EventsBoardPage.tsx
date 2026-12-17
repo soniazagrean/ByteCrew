@@ -3,6 +3,7 @@ import { useEvents } from '../hooks/useEvents';
 import { EventTypeValue } from '../api/events.api';
 import { EventCard } from '../components/EventCard';
 import { EventsCalendarView } from '../components/EventsCalendarView';
+import { useAcademicPreferences } from '../../preferences';
 
 type ViewMode = 'list' | 'calendar';
 
@@ -17,6 +18,9 @@ const TYPE_FILTERS: Array<{ value: EventTypeValue | 'ALL'; label: string }> = [
 
 export function EventsBoardPage() {
   const [viewMode, setViewMode] = useState<ViewMode>('list');
+  const { preferences, hasPreferences } = useAcademicPreferences();
+  const [onlyMyProfile, setOnlyMyProfile] = useState<boolean>(false);
+
   const {
     events,
     isLoading,
@@ -27,6 +31,17 @@ export function EventsBoardPage() {
     search,
     setSearch,
   } = useEvents();
+
+  const visibleEvents =
+      onlyMyProfile && hasPreferences
+          ? events.filter((event) => {
+            const haystack = JSON.stringify(event).toLowerCase();
+            const tokens = [preferences.faculty, preferences.specialization]
+                .filter(Boolean)
+                .map((t) => t.toLowerCase());
+            return tokens.length === 0 || tokens.some((t) => haystack.includes(t));
+          })
+          : events;
 
   return (
       <div className="min-h-screen bg-slate-50 px-4 py-8 sm:px-6 lg:px-8">
@@ -86,6 +101,19 @@ export function EventsBoardPage() {
                     {item.label}
                   </button>
               ))}
+              {hasPreferences && (
+                  <button
+                      type="button"
+                      onClick={() => setOnlyMyProfile((prev) => !prev)}
+                      className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                          onlyMyProfile
+                              ? 'border-indigo-200 bg-indigo-50 text-indigo-700'
+                              : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                      }`}
+                  >
+                    {onlyMyProfile ? 'Profilul meu' : 'Toate profilurile'}
+                  </button>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -102,12 +130,13 @@ export function EventsBoardPage() {
                   onChange={(e) => setSelectedDate(e.target.value)}
                   className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-700 focus:border-indigo-500 focus:outline-none"
               />
-              {(selectedDate || search) && (
+              {(selectedDate || search || onlyMyProfile) && (
                   <button
                       type="button"
                       onClick={() => {
                         setSelectedDate('');
                         setSearch('');
+                        setOnlyMyProfile(false);
                       }}
                       className="text-xs font-medium text-indigo-600 hover:underline"
                   >
@@ -127,9 +156,9 @@ export function EventsBoardPage() {
                 ))}
               </div>
           ) : viewMode === 'list' ? (
-              events.length > 0 ? (
+              visibleEvents.length > 0 ? (
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                    {events.map((event) => (
+                    {visibleEvents.map((event) => (
                         <EventCard key={event.id} event={event} />
                     ))}
                   </div>
@@ -144,7 +173,7 @@ export function EventsBoardPage() {
                   </div>
               )
           ) : (
-              <EventsCalendarView events={events} />
+              <EventsCalendarView events={visibleEvents} />
           )}
         </div>
       </div>

@@ -24,6 +24,9 @@ export class AnnouncementResponseDto {
 
   @ApiProperty({ example: '2026-12-02' })
   publishedAt!: string;
+
+  @ApiProperty({ description: 'Whether the current user saved this announcement' })
+  isBookmarked!: boolean;
 }
 
 export class AnnouncementPaginationDto {
