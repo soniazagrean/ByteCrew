@@ -7,7 +7,7 @@ import { AnnouncementsFeedPage } from '../announcements';
 import { DiscountsDirectoryPage } from '../discounts';
 import { LoginPage, SignUpPage, ProfilePage, useAuth } from '../auth';
 import { EventsBoardPage } from '../events';
-import { ChatPage } from '../assistant';
+import {AssistantWidget} from '../assistant';
 
 function TopNavBar() {
   const { user, isAuthenticated, logout } = useAuth();
@@ -94,18 +94,6 @@ function TopNavBar() {
             }
           >
             Reduceri
-          </NavLink>
-          <NavLink
-              to="/assistant"
-              className={({ isActive }) =>
-                  `rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
-                      isActive
-                          ? 'bg-indigo-50 text-indigo-700'
-                          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                  }`
-              }
-          >
-            Asistent AI
           </NavLink>
         </nav>
 
@@ -197,9 +185,9 @@ export function AppRouter() {
           <Route path="/announcements" element={<AnnouncementsFeedPage />} />
           <Route path="/discounts" element={<DiscountsDirectoryPage />} />
           <Route path="/events" element={<EventsBoardPage />} />
-          <Route path="/assistant" element={<ChatPage />} />
         </Routes>
       </div>
+      <AssistantWidget />
     </BrowserRouter>
   );
 }

@@ -1,4 +1,5 @@
 export { ChatPage } from './pages/ChatPage';
+export { AssistantWidget } from './components/AssistantWidget';
 export { ChatMessageBubble } from './components/ChatMessageBubble';
 export { SuggestionChips } from './components/SuggestionChips';
 export { ChatComposer } from './components/ChatComposer';
