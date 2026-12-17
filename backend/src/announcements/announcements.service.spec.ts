@@ -350,4 +350,55 @@ describe('AnnouncementsService', () => {
         },
       );
   });
+
+  it('marks every announcement as not bookmarked when no user is given', async () => {
+    const result = await service.findAll({
+      page: 1,
+      limit: 10,
+    });
+
+    expect(result.data[0].isBookmarked).toBe(false);
+  });
+
+  it('loads only the current user bookmark for each announcement', async () => {
+    await service.findAll(
+      {
+        page: 1,
+        limit: 10,
+      },
+      'user-1',
+    );
+
+    expect(prisma.announcement.findMany)
+      .toHaveBeenCalledWith(
+        expect.objectContaining({
+          select: expect.objectContaining({
+            id: true,
+            bookmarks: {
+              where: { userId: 'user-1' },
+              select: { userId: true },
+              take: 1,
+            },
+          }),
+        }),
+      );
+  });
+
+  it('reports whether the current user bookmarked each announcement', async () => {
+    prisma.announcement.findMany.mockResolvedValue([
+      { ...announcement, bookmarks: [{ userId: 'user-1' }] },
+      { ...announcement, id: 'announcement-2', bookmarks: [] },
+    ]);
+
+    const result = await service.findAll(
+      {
+        page: 1,
+        limit: 10,
+      },
+      'user-1',
+    );
+
+    expect(result.data.map((item) => item.isBookmarked)).toEqual([true, false]);
+    expect(result.data[0]).not.toHaveProperty('bookmarks');
+  });
 });

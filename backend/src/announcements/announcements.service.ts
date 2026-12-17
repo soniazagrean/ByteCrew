@@ -6,6 +6,11 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { AnnouncementQueryDto } from './dto/announcement-query.dto';
 import { PaginatedAnnouncementsResponseDto } from './dto/announcement-response.dto';
+import {
+  ANNOUNCEMENT_PUBLIC_FIELDS,
+  buildPagination,
+  toAnnouncementResponse,
+} from './announcement-fields';
 
 @Injectable()
 export class AnnouncementsService {
@@ -15,6 +20,7 @@ export class AnnouncementsService {
 
   async findAll(
     query: AnnouncementQueryDto,
+    userId?: string,
   ): Promise<PaginatedAnnouncementsResponseDto> {
     const {
       page = 1,
@@ -81,16 +87,16 @@ export class AnnouncementsService {
               { publishedAt: 'desc' },
               { id: 'desc' },
             ],
-            select: {
-              id: true,
-              title: true,
-              description: true,
-              url: true,
-              faculty: true,
-              source: true,
-              imageUrl: true,
-              publishedAt: true,
-            },
+            select: userId
+              ? {
+                  ...ANNOUNCEMENT_PUBLIC_FIELDS,
+                  bookmarks: {
+                    where: { userId },
+                    select: { userId: true },
+                    take: 1,
+                  },
+                }
+              : ANNOUNCEMENT_PUBLIC_FIELDS,
           }),
 
           this.prisma.announcement.count({
@@ -103,24 +109,14 @@ export class AnnouncementsService {
         },
       );
 
-    const totalPages = Math.ceil(total / limit);
-
     return {
-      data: announcements.map((announcement) => ({
-        ...announcement,
-        publishedAt: announcement.publishedAt
-          .toISOString()
-          .slice(0, 10),
-      })),
-
-      pagination: {
-        page,
-        limit,
-        total,
-        totalPages,
-        hasNextPage: page < totalPages,
-        hasPreviousPage: page > 1,
-      },
+      data: announcements.map((announcement) => {
+        const { bookmarks, ...fields } = announcement as typeof announcement & {
+          bookmarks?: { userId: string }[];
+        };
+        return toAnnouncementResponse(fields, (bookmarks?.length ?? 0) > 0);
+      }),
+      pagination: buildPagination(page, limit, total),
     };
   }
 }

@@ -1,0 +1,70 @@
+import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import * as request from 'supertest';
+import { TokensService } from '../auth/tokens.service';
+import { PrismaService } from '../database/prisma.service';
+import { AdminController } from './admin.controller';
+import { AdminService } from './admin.service';
+
+describe('Admin endpoints', () => {
+  let app: INestApplication;
+  const prisma = {
+    user: { findMany: jest.fn(), findUnique: jest.fn(), update: jest.fn() },
+    refreshToken: { updateMany: jest.fn() },
+    documentReport: { findMany: jest.fn().mockResolvedValue([]), findUnique: jest.fn(), update: jest.fn() },
+    reelReport: { findMany: jest.fn().mockResolvedValue([]), findUnique: jest.fn(), update: jest.fn() },
+    document: { update: jest.fn() },
+    reel: { update: jest.fn() },
+  };
+  const tokens = {
+    verifyAccessToken: async (t: string) => ({ id: t, email: 'x@y.z', role: t === 'admin1' ? 'admin' : 'student' }),
+  };
+  const as = (id: string) => ({ Authorization: `Bearer ${id}` });
+
+  beforeAll(async () => {
+    const mod = await Test.createTestingModule({
+      controllers: [AdminController],
+      providers: [
+        AdminService,
+        { provide: PrismaService, useValue: prisma },
+        { provide: TokensService, useValue: tokens },
+      ],
+    }).compile();
+    app = mod.createNestApplication();
+    app.useGlobalPipes(new ValidationPipe({ whitelist: true }));
+    await app.init();
+  });
+  afterAll(() => app.close());
+
+  it('rejects non-admins and anonymous callers', async () => {
+    await request(app.getHttpServer()).get('/admin/users').expect(401);
+    await request(app.getHttpServer()).get('/admin/users').set(as('stud')).expect(403);
+  });
+
+  it('bans a user and revokes refresh tokens', async () => {
+    prisma.user.findUnique.mockResolvedValue({ id: 'u2' });
+    prisma.user.update.mockResolvedValue({ id: 'u2' });
+    await request(app.getHttpServer()).patch('/admin/users/u2/ban').set(as('admin1')).send({ banned: true }).expect(200);
+    expect(prisma.refreshToken.updateMany).toHaveBeenCalled();
+  });
+
+  it('refuses self-ban, self-role-change and invalid input', async () => {
+    await request(app.getHttpServer()).patch('/admin/users/admin1/ban').set(as('admin1')).send({ banned: true }).expect(400);
+    await request(app.getHttpServer()).patch('/admin/users/admin1/role').set(as('admin1')).send({ role: 'student' }).expect(400);
+    await request(app.getHttpServer()).patch('/admin/users/u2/role').set(as('admin1')).send({ role: 'root' }).expect(400);
+  });
+
+  it('changes a role and lists reports', async () => {
+    prisma.user.update.mockResolvedValue({ id: 'u2', role: 'admin' });
+    await request(app.getHttpServer()).patch('/admin/users/u2/role').set(as('admin1')).send({ role: 'admin' }).expect(200);
+    await request(app.getHttpServer()).get('/admin/reports').set(as('admin1')).expect(200);
+  });
+
+  it('resolves a report and removes content', async () => {
+    prisma.reelReport.findUnique.mockResolvedValue({ id: 'r1', reelId: 'reel1' });
+    prisma.reelReport.update.mockResolvedValue({ id: 'r1', status: 'resolved' });
+    await request(app.getHttpServer()).patch('/admin/reports/reel/r1').set(as('admin1')).send({ removeContent: true }).expect(200);
+    expect(prisma.reel.update).toHaveBeenCalledWith({ where: { id: 'reel1' }, data: { status: 'removed' } });
+    await request(app.getHttpServer()).patch('/admin/reports/video/r1').set(as('admin1')).send({}).expect(400);
+  });
+});

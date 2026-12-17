@@ -70,6 +70,7 @@ describe('Auth (HTTP)', () => {
           id: expect.any(String),
           email: student.email,
           role: 'student',
+          faculty: null,
           studyYear: 2,
           specialization: 'Informatică (Română)',
           emailVerified: false,
