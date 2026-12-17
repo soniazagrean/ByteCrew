@@ -1,2 +1,2 @@
-// barrel — filled in once pages exist
 export { BudgetDashboardPage } from './pages/BudgetDashboardPage';
+export { SpendingAnalyticsPage } from './pages/SpendingAnalyticsPage';

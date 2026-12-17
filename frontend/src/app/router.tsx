@@ -2,7 +2,7 @@ import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate, NavLink, Link } from 'react-router-dom';
 import { DocumentCatalogPage } from '../documents';
 import { GpaCalculatorPage } from '../gpa';
-import { BudgetDashboardPage } from '../budget';
+import { BudgetDashboardPage, SpendingAnalyticsPage } from '../budget';
 import { AnnouncementsFeedPage, SavedAnnouncementsPage } from '../announcements';
 import { DiscountsDirectoryPage } from '../discounts';
 import { LoginPage, SignUpPage, ProfilePage, useAuth } from '../auth';
@@ -248,6 +248,7 @@ export function AppRouter() {
           <Route path="/admin/scraper-sources" element={<ScraperSourcesPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/settings/privacy" element={<PrivacyPage />} />
+          <Route path="/budget/analytics" element={<SpendingAnalyticsPage/>} />
         </Routes>
       </div>
       <AssistantWidget />
