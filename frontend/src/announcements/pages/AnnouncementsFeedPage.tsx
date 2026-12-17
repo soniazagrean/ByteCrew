@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FeedCard } from '../components/FeedCard';
 import { PullToRefreshIndicator } from '../components/PullToRefreshIndicator';
@@ -6,6 +6,7 @@ import { useAnnouncements } from '../hooks/useAnnouncements';
 import { useBookmarkToggle } from '../hooks/useBookmarkToggle';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
 import { usePullToRefresh } from '../hooks/usePullToRefresh';
+import { useAcademicPreferences } from '../../preferences';
 
 function SkeletonGrid({ count }: { count: number }) {
   return (
@@ -42,6 +43,23 @@ export function AnnouncementsFeedPage() {
   const feed = useAnnouncements();
   const bookmarks = useBookmarkToggle(feed.setBookmarked);
   const sentinelRef = useRef<HTMLDivElement>(null);
+  const { preferences, hasPreferences } = useAcademicPreferences();
+  const [onlyMyProfile, setOnlyMyProfile] = useState<boolean>(hasPreferences);
+
+  const visibleAnnouncements =
+      onlyMyProfile && hasPreferences
+          ? feed.announcements.filter((item) => {
+            const haystack = JSON.stringify(item).toLowerCase();
+            const tokens = [
+              preferences.faculty,
+              preferences.specialization,
+              preferences.studyYear ? `anul ${preferences.studyYear}` : '',
+            ]
+                .filter(Boolean)
+                .map((t) => t.toLowerCase());
+            return tokens.some((token) => haystack.includes(token));
+          })
+          : feed.announcements;
 
   const canLoadMore =
       !feed.isLoading && !feed.isLoadingMore && !feed.loadMoreError && !feed.error && feed.hasNextPage;
@@ -67,6 +85,19 @@ export function AnnouncementsFeedPage() {
               </p>
             </div>
             <div className="flex items-center gap-2">
+              {hasPreferences && (
+                  <button
+                      type="button"
+                      onClick={() => setOnlyMyProfile((prev) => !prev)}
+                      className={`rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
+                          onlyMyProfile
+                              ? 'border-indigo-200 bg-indigo-50 text-indigo-700'
+                              : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                      }`}
+                  >
+                    {onlyMyProfile ? 'Profilul meu' : 'Toate anunțurile'}
+                  </button>
+              )}
               <button
                   type="button"
                   onClick={() => void feed.refresh()}
@@ -148,24 +179,36 @@ export function AnnouncementsFeedPage() {
                   Reîncearcă
                 </button>
               </div>
-          ) : feed.announcements.length === 0 ? (
+          ) : visibleAnnouncements.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
                 <p className="text-sm font-semibold text-slate-900">Nu există anunțuri momentan.</p>
                 <p className="mt-1 text-sm text-slate-500">
-                  Anunțurile noi de pe site-ul facultății apar aici automat.
+                  {onlyMyProfile
+                      ? 'Nu am găsit anunțuri specifice profilului tău academic. Poți afișa toate anunțurile.'
+                      : 'Anunțurile noi de pe site-ul facultății apar aici automat.'}
                 </p>
-                <button
-                    type="button"
-                    onClick={() => void feed.refresh()}
-                    className="mt-4 inline-flex rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:border-indigo-200 hover:text-indigo-700"
-                >
-                  Reîmprospătează
-                </button>
+                {onlyMyProfile ? (
+                    <button
+                        type="button"
+                        onClick={() => setOnlyMyProfile(false)}
+                        className="mt-4 inline-flex rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-100"
+                    >
+                      Arată toate anunțurile
+                    </button>
+                ) : (
+                    <button
+                        type="button"
+                        onClick={() => void feed.refresh()}
+                        className="mt-4 inline-flex rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:border-indigo-200 hover:text-indigo-700"
+                    >
+                      Reîmprospătează
+                    </button>
+                )}
               </div>
           ) : (
               <>
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                  {feed.announcements.map((item) => (
+                  {visibleAnnouncements.map((item) => (
                       <FeedCard
                           key={item.id}
                           announcement={item}
