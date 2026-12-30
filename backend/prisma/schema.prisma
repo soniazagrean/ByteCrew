@@ -84,6 +84,8 @@ model User {
   notificationPreference NotificationPreference?
   settings               UserSettings?
   announcementBookmarks  AnnouncementBookmark[]
+  authTokens             AuthToken[]
+
 }
 
 /// One row per issued refresh token, so logout and rotation can revoke it.
@@ -566,3 +568,24 @@ model EventRsvp {
   @@index([eventId, status])
   @@map("event_rsvps")
 }
+
+enum AuthTokenType {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
+model AuthToken {
+  id        String        @id @default(uuid())
+  userId    String        @map("user_id")
+  type      AuthTokenType
+  tokenHash String        @unique @map("token_hash")
+  expiresAt DateTime      @map("expires_at")
+  usedAt    DateTime?     @map("used_at")
+  createdAt DateTime      @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
+  @@map("auth_tokens")
+}
+

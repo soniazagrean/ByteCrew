@@ -8,12 +8,21 @@ import { AuthResponseDto } from './dto/auth-response.dto';
 import { LoginDto } from './dto/login.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { RegisterDto } from './dto/register.dto';
+import { ApiOperation } from '@nestjs/swagger';
+import { AuthTokensService } from './auth-tokens.service';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
+import { VerifyEmailDto } from './dto/verify-email.dto';
+
 
 @ApiTags('auth')
 @Controller('auth')
 @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+    constructor(
+    private readonly authService: AuthService,
+    private readonly authTokensService: AuthTokensService,
+  ) {}
 
   /** 201 with the new student account and its tokens; 409 if the email is taken. */
   @Post('register')
@@ -50,4 +59,26 @@ export class AuthController {
   me(@CurrentUser() user: AuthUser): Promise<UserResponseDto> {
     return this.authService.me(user);
   }
+
+    @Post('verify-email')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Verify user email address using token' })
+  verifyEmail(@Body() dto: VerifyEmailDto) {
+    return this.authTokensService.verifyEmail(dto.token);
+  }
+
+  @Post('forgot-password')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Request a password reset email' })
+  forgotPassword(@Body() dto: ForgotPasswordDto) {
+    return this.authTokensService.requestPasswordReset(dto.email);
+  }
+
+  @Post('reset-password')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Reset password using a valid reset token' })
+  resetPassword(@Body() dto: ResetPasswordDto) {
+    return this.authTokensService.resetPassword(dto.token, dto.newPassword);
+  }
+
 }

@@ -26,6 +26,7 @@
     "@nestjs/schedule": "^4.1.2",
     "@nestjs/swagger": "^7.4.2",
     "@prisma/client": "^5.22.0",
+    "bcrypt": "^6.0.0",
     "bcryptjs": "^3.0.3",
     "cheerio": "^1.2.0",
     "clamscan": "^2.4.0",
@@ -44,6 +45,7 @@
   "devDependencies": {
     "@nestjs/cli": "^10.4.7",
     "@nestjs/testing": "^10.4.6",
+    "@types/bcrypt": "^6.0.0",
     "@types/clamscan": "^2.4.1",
     "@types/jest": "^29.5.14",
     "@types/multer": "^2.3.0",
