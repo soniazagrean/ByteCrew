@@ -27,6 +27,8 @@ import { CreateExpenseDto } from './dto/create-expense.dto';
 import { UpdateExpenseDto } from './dto/update-expense.dto';
 import { SetBudgetCeilingDto } from './dto/set-budget-ceiling.dto';
 import { BudgetPeriodDto } from './dto/budget-period.dto';
+import { BudgetYearDto } from './dto/budget-year.dto';
+import { AnalyticsService } from './analytics.service';
 
 @ApiTags('Budget')
 @ApiBearerAuth()
@@ -43,6 +45,7 @@ export class BudgetController {
   constructor(
     private readonly budgetService: BudgetService,
     private readonly expensesService: ExpensesService,
+    private readonly analyticsService: AnalyticsService,
   ) {}
 
   @Post('expenses')
@@ -93,5 +96,29 @@ export class BudgetController {
     @Query() period: BudgetPeriodDto,
   ) {
     return this.budgetService.getMonthlyBudget(user.id, period);
+  }
+
+  @Get('analytics/by-category')
+  getSpendingByCategory(
+    @CurrentUser() user: AuthUser,
+    @Query() period: BudgetPeriodDto,
+  ) {
+    return this.analyticsService.byCategory(user.id, period);
+  }
+
+  @Get('analytics/by-month')
+  getSpendingByMonth(
+    @CurrentUser() user: AuthUser,
+    @Query() { year }: BudgetYearDto,
+  ) {
+    return this.analyticsService.byMonth(user.id, year);
+  }
+
+  @Get('analytics/daily')
+  getDailyTotals(
+    @CurrentUser() user: AuthUser,
+    @Query() period: BudgetPeriodDto,
+  ) {
+    return this.analyticsService.dailyTotals(user.id, period);
   }
 }
