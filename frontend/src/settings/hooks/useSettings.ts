@@ -49,11 +49,11 @@ export function useSettings() {
         });
     }, []);
 
-    const deleteAccount = useCallback(async () => {
+    const deleteAccount = useCallback(async (password: string) => {
         setIsDeleting(true);
         setDeleteError(null);
         try {
-            await settingsApi.deleteMyAccount();
+            await settingsApi.deleteMyAccount(password);
         } catch (err) {
             const message =
                 err instanceof Error ? err.message : 'Nu s-a putut șterge contul. Încearcă din nou.';

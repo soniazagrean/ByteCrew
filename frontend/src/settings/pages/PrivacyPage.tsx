@@ -11,11 +11,11 @@ const PRIVACY_COPY = {
     sections: [
       {
         heading: '1. Ce date colectăm',
-        body: 'Colectăm exclusiv datele necesare funcționării platformei: adresa instituțională @stud.ubbcluj.ro, facultatea, specializarea și anul de studiu configurate de tine în profil.',
+        body: 'Platforma stochează datele contului, informațiile academice, preferințele și datele generate prin utilizarea funcționalităților, inclusiv bugete, calcule GPA, conversații, materiale partajate și interacțiuni.',
       },
       {
         heading: '2. Cum folosim datele',
-        body: 'Informațiile academice sunt folosite pentru a personaliza resursele, anunțurile și evenimentele relevante profilului tău. Preferințele de temă și limbă sunt salvate local în browser.',
+        body: 'Datele sunt utilizate pentru furnizarea funcționalităților platformei și personalizarea experienței. Poți descărca datele personale stocate pe server în format JSON din pagina de Setări.',
       },
       {
         heading: '3. Stocare locală (localStorage)',
@@ -23,7 +23,7 @@ const PRIVACY_COPY = {
       },
       {
         heading: '4. Ștergerea contului și a datelor',
-        body: 'Poți solicita oricând ștergerea definitivă a contului din pagina de Setări. Această acțiune elimină datele personale și preferințele locale asociate contului tău.',
+        body: 'Poți șterge contul din pagina de Setări prin confirmarea parolei. Datele personale asociate sunt eliminate, însă documentele academice partajate și evenimentele aprobate pot fi păstrate fără asocierea cu profilul tău. Ștergerea videoclipurilor din stocarea cloud poate fi procesată ulterior.',
       },
     ],
   },
@@ -35,11 +35,11 @@ const PRIVACY_COPY = {
     sections: [
       {
         heading: '1. What data we collect',
-        body: 'We only collect data required for the platform to function: your @stud.ubbcluj.ro institutional email, faculty, specialization, and study year set in your profile.',
+        body: 'The platform stores account information, academic details, preferences and data generated through its features, including budgets, GPA calculations, conversations, shared materials and interactions.',
       },
       {
         heading: '2. How we use your data',
-        body: 'Academic details are used to personalize resources, announcements, and events relevant to your profile. Theme and language preferences are stored locally in your browser.',
+        body: 'Data is used to provide platform features and personalize the experience. You can download your personal data stored on the server as JSON from the Settings page.',
       },
       {
         heading: '3. Local storage',
@@ -47,7 +47,7 @@ const PRIVACY_COPY = {
       },
       {
         heading: '4. Account and data deletion',
-        body: 'You can permanently delete your account at any time from the Settings page. This action removes your personal data and local preferences associated with your account.',
+        body: 'You can delete your account from the Settings page by confirming your password. Associated personal records are removed, while shared academic documents and approved events may be retained without a link to your profile. Cloud video deletion may be processed asynchronously.',
       },
     ],
   },
