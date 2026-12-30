@@ -14,7 +14,10 @@ import {
   HttpCode,
   HttpStatus,
   ParseUUIDPipe,
+  Res,
+  StreamableFile,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import {
   CurrentUser,
@@ -27,6 +30,7 @@ import { CreateExpenseDto } from './dto/create-expense.dto';
 import { UpdateExpenseDto } from './dto/update-expense.dto';
 import { SetBudgetCeilingDto } from './dto/set-budget-ceiling.dto';
 import { BudgetPeriodDto } from './dto/budget-period.dto';
+import { BudgetExportService } from './export.service';
 import { BudgetYearDto } from './dto/budget-year.dto';
 import { AnalyticsService } from './analytics.service';
 
@@ -45,6 +49,7 @@ export class BudgetController {
   constructor(
     private readonly budgetService: BudgetService,
     private readonly expensesService: ExpensesService,
+    private readonly exportService: BudgetExportService,
     private readonly analyticsService: AnalyticsService,
   ) {}
 
@@ -96,6 +101,23 @@ export class BudgetController {
     @Query() period: BudgetPeriodDto,
   ) {
     return this.budgetService.getMonthlyBudget(user.id, period);
+  }
+
+  @Get('export')
+  async exportExpenses(
+    @CurrentUser() user: AuthUser,
+    @Query() period: BudgetPeriodDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    // findAll is newest-first; a spreadsheet reads better oldest-first.
+    const expenses = (await this.expensesService.findAll(user.id, period)).reverse();
+    const month = String(period.month).padStart(2, '0');
+
+    res.set({
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': `attachment; filename="cheltuieli-${period.year}-${month}.csv"`,
+    });
+    return new StreamableFile(this.exportService.toCsv(expenses));
   }
 
   @Get('analytics/by-category')
