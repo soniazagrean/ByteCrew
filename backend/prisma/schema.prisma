@@ -613,11 +613,3 @@ model PendingVideoDeletion {
   lastAttemptAt DateTime?
 }
 
-}
-
-model PendingVideoDeletion {
-  videoKey      String    @id
-  createdAt     DateTime  @default(now())
-  lastAttemptAt DateTime?
-}
-
