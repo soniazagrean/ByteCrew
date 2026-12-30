@@ -1,4 +1,5 @@
 import { INestApplication, ServiceUnavailableException } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import * as request from 'supertest';
 import { DatabaseModule } from '../src/database/database.module';
@@ -41,7 +42,17 @@ describe('POST /documents/upload (e2e)', () => {
   };
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [DatabaseModule, DocumentsModule] })
+    process.env.DATABASE_URL ??= 'postgresql://app:app@localhost:5433/studentapp';
+    process.env.JWT_ACCESS_SECRET ??= 'test_access_secret_at_least_32_chars_long';
+    process.env.JWT_REFRESH_SECRET ??= 'test_refresh_secret_at_least_32_chars_long';
+
+    const moduleRef = await Test.createTestingModule({
+      imports: [
+        ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true }),
+        DatabaseModule,
+        DocumentsModule,
+      ],
+    })
       .overrideProvider(PrismaService)
       .useValue(prisma)
       .overrideProvider(AntivirusService)
@@ -54,7 +65,9 @@ describe('POST /documents/upload (e2e)', () => {
   });
 
   afterAll(async () => {
-    await app.close();
+    if (app) {
+      await app.close();
+    }
   });
 
   beforeEach(() => {

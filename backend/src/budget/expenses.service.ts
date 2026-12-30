@@ -8,13 +8,17 @@ import { PrismaService } from '../database/prisma.service';
 import { CreateExpenseDto } from './dto/create-expense.dto';
 import { UpdateExpenseDto } from './dto/update-expense.dto';
 import { BudgetPeriodDto } from './dto/budget-period.dto';
+import { BudgetAlertsService } from './budget-alerts.service';
 
 @Injectable()
 export class ExpensesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly alerts: BudgetAlertsService,
+  ) {}
 
   async create(userId: string, dto: CreateExpenseDto) {
-    return this.prisma.expense.create({
+    const expense = await this.prisma.expense.create({
       data: {
         userId,
         amount: new Prisma.Decimal(dto.amount),
@@ -24,6 +28,9 @@ export class ExpensesService {
         receiptImageUrl: dto.receiptImageUrl,
       },
     });
+
+    await this.alerts.checkAfterChange(userId, expense.date, expense.amount);
+    return expense;
   }
 
   async findAll(userId: string, period: BudgetPeriodDto) {
@@ -82,11 +89,30 @@ export class ExpensesService {
       throw new BadRequestException('No fields provided for update.');
     }
 
+    const before =
+      dto.amount !== undefined || dto.date !== undefined
+        ? await this.prisma.expense.findFirst({
+            where: { id, userId },
+            select: { amount: true, date: true },
+          })
+        : null;
+
     try {
-      return await this.prisma.expense.update({
+      const expense = await this.prisma.expense.update({
         where: { id, userId },
         data,
       });
+
+      if (before) {
+        const sameMonth =
+          before.date.getUTCFullYear() === expense.date.getUTCFullYear() &&
+          before.date.getUTCMonth() === expense.date.getUTCMonth();
+        // Moving to another month adds the whole amount there.
+        const delta = sameMonth ? expense.amount.minus(before.amount) : expense.amount;
+        await this.alerts.checkAfterChange(userId, expense.date, delta);
+      }
+
+      return expense;
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&

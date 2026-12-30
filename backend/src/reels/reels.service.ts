@@ -1,17 +1,22 @@
 import { ForbiddenException, Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
-import { Reel, ReelStatus } from '@prisma/client';
+import { Prisma, Reel, ReelStatus } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { rm } from 'fs/promises';
 import { PrismaService } from '../database/prisma.service';
 import { StorageService } from '../storage/storage.service';
+import { authorNames } from './author-names';
 import { ListReelsDto } from './dto/list-reels.dto';
-import { PaginatedReelsDto, ReelResponseDto } from './dto/reel-response.dto';
+import { PaginatedReelsDto, ReelLikeResponseDto, ReelResponseDto } from './dto/reel-response.dto';
 import { TranscodingService } from './transcoding.service';
 import { ValidatedVideoFile } from './upload/reel-upload.constants';
 
-const WITH_COMMENT_COUNT = { _count: { select: { comments: true } } } as const;
+const withCounts = (userId: string) =>
+  ({
+    _count: { select: { comments: true, likes: true } },
+    likes: { where: { userId }, select: { userId: true } },
+  }) satisfies Prisma.ReelInclude;
 
-type ReelWithCount = Reel & { _count: { comments: number } };
+type ReelWithCounts = Reel & { _count: { comments: number; likes: number }; likes: { userId: string }[] };
 
 @Injectable()
 export class ReelsService {
@@ -42,9 +47,9 @@ export class ReelsService {
             sizeBytes: compressed.sizeBytes,
             originalSizeBytes: file.sizeBytes,
           },
-          include: WITH_COMMENT_COUNT,
+          include: withCounts(authorId),
         });
-        return this.toResponse(reel);
+        return (await this.toResponses([reel]))[0];
       } catch (error) {
         await this.storage.deleteVideo(videoKey).catch((cleanupError: unknown) => {
           this.logger.error(`Could not remove orphaned video ${videoKey}: ${String(cleanupError)}`);
@@ -56,31 +61,51 @@ export class ReelsService {
     }
   }
 
-  async list(query: ListReelsDto): Promise<PaginatedReelsDto> {
+  async list(query: ListReelsDto, userId: string): Promise<PaginatedReelsDto> {
     const limit = query.limit ?? 10;
     const rows = await this.prisma.reel.findMany({
       where: { status: ReelStatus.visible },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: limit + 1,
-      include: WITH_COMMENT_COUNT,
+      include: withCounts(userId),
       ...(query.cursor && { cursor: { id: query.cursor }, skip: 1 }),
     });
     const items = rows.slice(0, limit);
     return {
-      items: items.map((reel) => this.toResponse(reel)),
+      items: await this.toResponses(items),
       nextCursor: rows.length > limit ? items[items.length - 1].id : null,
     };
   }
 
-  async findOne(id: string): Promise<ReelResponseDto> {
+  async findOne(id: string, userId: string): Promise<ReelResponseDto> {
     const reel = await this.prisma.reel.findFirst({
       where: { id, status: ReelStatus.visible },
-      include: WITH_COMMENT_COUNT,
+      include: withCounts(userId),
     });
     if (!reel) {
       throw new NotFoundException('Reel not found.');
     }
-    return this.toResponse(reel);
+    return (await this.toResponses([reel]))[0];
+  }
+
+  /** Likes or unlikes a visible reel. Liking twice or unliking a reel you have not liked changes nothing. */
+  async setLiked(reelId: string, userId: string, liked: boolean): Promise<ReelLikeResponseDto> {
+    if (!(await this.prisma.reel.findFirst({ where: { id: reelId, status: ReelStatus.visible }, select: { id: true } }))) {
+      throw new NotFoundException('Reel not found.');
+    }
+    try {
+      if (liked) {
+        await this.prisma.reelLike.createMany({ data: [{ reelId, userId }], skipDuplicates: true });
+      } else {
+        await this.prisma.reelLike.deleteMany({ where: { reelId, userId } });
+      }
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
+        throw new NotFoundException('Reel not found.');
+      }
+      throw error;
+    }
+    return { likeCount: await this.prisma.reelLike.count({ where: { reelId } }), likedByMe: liked };
   }
 
   async remove(id: string, userId: string): Promise<void> {
@@ -127,10 +152,16 @@ export class ReelsService {
     }
   }
 
-  private toResponse(reel: ReelWithCount): ReelResponseDto {
+  private async toResponses(reels: ReelWithCounts[]): Promise<ReelResponseDto[]> {
+    const names = await authorNames(this.prisma, reels.map((reel) => reel.authorId));
+    return reels.map((reel) => this.toResponse(reel, names.get(reel.authorId) ?? null));
+  }
+
+  private toResponse(reel: ReelWithCounts, authorName: string | null): ReelResponseDto {
     return {
       id: reel.id,
       authorId: reel.authorId,
+      authorName,
       caption: reel.caption,
       ...this.signedUrls(reel.videoKey),
       durationSeconds: reel.durationSeconds,
@@ -139,6 +170,8 @@ export class ReelsService {
       sizeBytes: reel.sizeBytes,
       originalSizeBytes: reel.originalSizeBytes,
       commentCount: reel._count.comments,
+      likeCount: reel._count.likes,
+      likedByMe: reel.likes.length > 0,
       createdAt: reel.createdAt,
     };
   }

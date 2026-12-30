@@ -69,6 +69,22 @@ describe('Reel comments, reports and author deletion (e2e, real database)', () =
     storage.deleteVideo.mockResolvedValue(undefined);
   });
 
+  describe('likes', () => {
+    it('likes once per student and unlikes', async () => {
+      const reel = await createReel();
+
+      await as(alice).post(`/reels/${reel.id}/like`).expect(200);
+      expect((await as(alice).post(`/reels/${reel.id}/like`).expect(200)).body).toEqual({ likeCount: 1, likedByMe: true });
+      await as(bob).post(`/reels/${reel.id}/like`).expect(200);
+
+      expect((await as(alice).get(`/reels/${reel.id}`).expect(200)).body).toMatchObject({ likeCount: 2, likedByMe: true });
+      expect((await as(carol).get(`/reels/${reel.id}`).expect(200)).body).toMatchObject({ likeCount: 2, likedByMe: false });
+
+      expect((await as(alice).delete(`/reels/${reel.id}/like`).expect(200)).body).toEqual({ likeCount: 1, likedByMe: false });
+      await as(alice).post(`/reels/${randomUUID()}/like`).expect(404);
+    });
+  });
+
   describe('comments', () => {
     it('adds, lists, counts and deletes comments', async () => {
       const reel = await createReel();
