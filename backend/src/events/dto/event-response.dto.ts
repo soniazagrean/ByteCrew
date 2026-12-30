@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { EventType } from '@prisma/client';
+import { EventApprovalStatus, EventType } from '@prisma/client';
 
 export class EventResponseDto {
     @ApiProperty()
@@ -13,6 +13,9 @@ export class EventResponseDto {
 
     @ApiProperty({ enum: EventType })
     type!: EventType;
+
+    @ApiProperty({ enum: EventApprovalStatus })
+    status!: EventApprovalStatus;
 
     @ApiPropertyOptional({ nullable: true })
     organizer!: string | null;

@@ -56,6 +56,10 @@ model Document {
 }
 
 model User {
+  submittedEvents Event[]     @relation("EventSubmitter")
+  reviewedEvents  Event[]     @relation("EventReviewer")
+  eventRsvps      EventRsvp[]
+
   id              String    @id @default(uuid())
   email           String    @unique
   passwordHash    String
@@ -71,7 +75,7 @@ model User {
   documents              Document[]
   documentFavorites      DocumentFavorite[]
   documentRatings        DocumentRating[]
-  documentReports       DocumentReport[]
+  documentReports        DocumentReport[]
   refreshTokens          RefreshToken[]
   expenses               Expense[]
   monthlyBudgets         MonthlyBudget[]
@@ -501,6 +505,18 @@ enum EventType {
   CONFERENCE
 }
 
+enum EventApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum RsvpStatus {
+  GOING
+  INTERESTED
+  NOT_GOING
+}
+
 model Event {
   id              String    @id @default(uuid())
   title           String
@@ -511,10 +527,42 @@ model Event {
   registrationUrl String?   @map("registration_url")
   startsAt        DateTime  @map("starts_at")
   endsAt          DateTime? @map("ends_at")
-  createdAt       DateTime  @default(now()) @map("created_at")
-  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  status EventApprovalStatus @default(PENDING)
+
+  submittedById String? @map("submitted_by_id")
+  submittedBy   User?   @relation("EventSubmitter", fields: [submittedById], references: [id], onDelete: SetNull)
+
+  reviewedById String?   @map("reviewed_by_id")
+  reviewedBy   User?     @relation("EventReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt   DateTime? @map("reviewed_at")
+
+  rsvps EventRsvp[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@index([type, startsAt])
   @@index([startsAt])
+  @@index([status, startsAt])
+  @@index([submittedById])
   @@map("events")
+}
+
+model EventRsvp {
+  eventId String @map("event_id")
+  event   Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  userId String @map("user_id")
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  status RsvpStatus
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@id([eventId, userId])
+  @@index([userId])
+  @@index([eventId, status])
+  @@map("event_rsvps")
 }

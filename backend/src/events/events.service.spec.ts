@@ -1,5 +1,5 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { EventType } from '@prisma/client';
+import { EventApprovalStatus, EventType } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { EventsService } from './events.service';
 
@@ -38,6 +38,7 @@ describe('EventsService', () => {
     expect(mockPrisma.event.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: {
+            status: EventApprovalStatus.APPROVED,
             type: EventType.HACKATHON,
             startsAt: {
               gte: new Date(from),
