@@ -14,6 +14,7 @@ export const REEL_UPLOAD_CONSTRAINTS = {
 export interface CampusReel {
     id: string;
     authorId: string;
+    authorName: string | null;
     caption: string | null;
     videoUrl: string;
     thumbnailUrl: string;
@@ -23,8 +24,43 @@ export interface CampusReel {
     sizeBytes: number;
     originalSizeBytes: number;
     commentCount: number;
+    likeCount: number;
+    likedByMe: boolean;
     createdAt: string;
 }
+
+export interface ReelLikeState {
+    likeCount: number;
+    likedByMe: boolean;
+}
+
+export const REEL_COMMENT_MAX_LENGTH = 500;
+export const REEL_REPORT_DETAILS_MAX_LENGTH = 500;
+
+export interface ReelComment {
+    id: string;
+    reelId: string;
+    authorId: string;
+    authorName: string | null;
+    body: string;
+    createdAt: string;
+}
+
+export interface PaginatedCommentsResponse {
+    items: ReelComment[];
+    nextCursor: string | null;
+}
+
+export type ReelReportReason =
+    | 'spam'
+    | 'harassment'
+    | 'hate_speech'
+    | 'nudity'
+    | 'violence'
+    | 'self_harm'
+    | 'misinformation'
+    | 'copyright'
+    | 'other';
 
 export interface PaginatedReelsResponse {
     items: CampusReel[];
@@ -54,6 +90,37 @@ function getAuthHeaders(): Headers {
         headers.set('Authorization', `Bearer ${token}`);
     }
     return headers;
+}
+
+async function errorMessage(response: Response, fallback: string): Promise<string> {
+    try {
+        const err = (await response.json()) as { message?: string | string[] };
+        if (Array.isArray(err.message)) return err.message.join(', ');
+        if (typeof err.message === 'string') return err.message;
+    } catch {
+        // ignore non-JSON body
+    }
+    return fallback;
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+    const headers = getAuthHeaders();
+    if (init.body) headers.set('Content-Type', 'application/json');
+
+    let response: Response;
+    try {
+        response = await fetch(`${API_BASE_URL}${path}`, { ...init, headers });
+    } catch {
+        throw new ReelsApiError('Serverul nu este disponibil.', 0);
+    }
+
+    if (!response.ok) {
+        throw new ReelsApiError(
+            await errorMessage(response, `Cererea a eșuat (${response.status}).`),
+            response.status,
+        );
+    }
+    return (response.status === 204 ? undefined : await response.json()) as T;
 }
 
 export const reelsApi = {
@@ -113,5 +180,36 @@ export const reelsApi = {
         }
 
         return (await response.json()) as CampusReel;
+    },
+
+    setLiked(reelId: string, liked: boolean): Promise<ReelLikeState> {
+        return request<ReelLikeState>(`/reels/${reelId}/like`, { method: liked ? 'POST' : 'DELETE' });
+    },
+
+    listComments(reelId: string, cursor?: string): Promise<PaginatedCommentsResponse> {
+        const qs = cursor ? `?limit=20&cursor=${cursor}` : '?limit=20';
+        return request<PaginatedCommentsResponse>(`/reels/${reelId}/comments${qs}`);
+    },
+
+    addComment(reelId: string, body: string): Promise<ReelComment> {
+        return request<ReelComment>(`/reels/${reelId}/comments`, {
+            method: 'POST',
+            body: JSON.stringify({ body }),
+        });
+    },
+
+    deleteComment(reelId: string, commentId: string): Promise<void> {
+        return request<void>(`/reels/${reelId}/comments/${commentId}`, { method: 'DELETE' });
+    },
+
+    reportReel(reelId: string, reason: ReelReportReason, details?: string): Promise<void> {
+        return request<void>(`/reels/${reelId}/reports`, {
+            method: 'POST',
+            body: JSON.stringify({ reason, ...(details ? { details } : {}) }),
+        });
+    },
+
+    deleteReel(reelId: string): Promise<void> {
+        return request<void>(`/reels/${reelId}`, { method: 'DELETE' });
     },
 };

@@ -5,6 +5,7 @@ import { AnnouncementBookmarksService } from './bookmarks.service';
 import { ScraperSourcesController } from './scraper-sources.controller';
 import { ScraperSourcesService } from './sources.service';
 import { ScraperEngineService } from './scraper/scraper-engine.service';
+import {ScraperScheduler} from "@/announcements/scraper/scraper.scheduler";
 
 @Module({
   controllers: [AnnouncementsController, ScraperSourcesController],
@@ -13,6 +14,8 @@ import { ScraperEngineService } from './scraper/scraper-engine.service';
     AnnouncementBookmarksService,
     ScraperSourcesService,
     ScraperEngineService,
+    ScraperEngineService,
+    ScraperScheduler,
   ],
   exports: [
     AnnouncementsService,
