@@ -9,6 +9,7 @@ import {
 const FALLBACK_EVENTS: CampusEvent[] = [
     {
         id: 'evt-1',
+        status: 'APPROVED',
         title: 'ByteCrew Winter Hackathon 2026',
         type: 'HACKATHON',
         startsAt: '2026-12-12T09:00:00.000Z',
@@ -21,6 +22,7 @@ const FALLBACK_EVENTS: CampusEvent[] = [
     },
     {
         id: 'evt-2',
+        status: 'APPROVED',
         title: 'Seară de Board Games & Networking Studențesc',
         type: 'SOCIAL_GATHERING',
         startsAt: '2026-12-08T18:30:00.000Z',
@@ -33,6 +35,7 @@ const FALLBACK_EVENTS: CampusEvent[] = [
     },
     {
         id: 'evt-3',
+        status: 'APPROVED',
         title: 'Workshop: Arhitecturi Cloud & NestJS în Producție',
         type: 'WORKSHOP',
         startsAt: '2026-12-15T16:00:00.000Z',
@@ -45,6 +48,7 @@ const FALLBACK_EVENTS: CampusEvent[] = [
     },
     {
         id: 'evt-4',
+        status: 'APPROVED',
         title: 'Gala de Crăciun a Studenților UBB',
         type: 'SOCIAL_GATHERING',
         startsAt: '2026-12-19T19:00:00.000Z',
@@ -57,6 +61,7 @@ const FALLBACK_EVENTS: CampusEvent[] = [
     },
     {
         id: 'evt-5',
+        status: 'APPROVED',
         title: 'Conferința Națională de Inteligență Artificială și Sisteme Distribuite',
         type: 'CONFERENCE',
         startsAt: '2026-12-17T10:00:00.000Z',

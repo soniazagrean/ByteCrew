@@ -1,41 +1,16 @@
+import type {
+    EventQueryParams,
+    PaginatedEventsResponse,
+} from '../../../types/event';
+
+export type {
+    EventTypeValue,
+    CampusEvent,
+    PaginatedEventsResponse,
+    EventQueryParams,
+} from '../../../types/event';
+
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
-
-export type EventTypeValue =
-    | 'EVENT'
-    | 'HACKATHON'
-    | 'SOCIAL_GATHERING'
-    | 'WORKSHOP'
-    | 'CONFERENCE';
-
-export interface CampusEvent {
-    id: string;
-    title: string;
-    description: string | null;
-    type: EventTypeValue;
-    organizer: string | null;
-    location: string | null;
-    registrationUrl: string | null;
-    startsAt: string;
-    endsAt: string | null;
-    createdAt?: string;
-    updatedAt?: string;
-}
-
-export interface PaginatedEventsResponse {
-    items: CampusEvent[];
-    total: number;
-    page: number;
-    limit: number;
-}
-
-export interface EventQueryParams {
-    type?: EventTypeValue;
-    from?: string;
-    to?: string;
-    search?: string;
-    page?: number;
-    limit?: number;
-}
 
 export class EventsApiError extends Error {
     constructor(
