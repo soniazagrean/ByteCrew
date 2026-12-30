@@ -5,6 +5,7 @@ import {
 import { Prisma } from '@prisma/client';
 import { ExpensesService } from './expenses.service';
 import { PrismaService } from '../database/prisma.service';
+import { BudgetAlertsService } from './budget-alerts.service';
 import { UpdateExpenseDto } from './dto/update-expense.dto';
 
 describe('ExpensesService', () => {
@@ -15,19 +16,27 @@ describe('ExpensesService', () => {
       create: jest.fn(),
       findMany: jest.fn(),
       update: jest.fn(),
+      findFirst: jest.fn(),
       deleteMany: jest.fn(),
     },
   };
 
+  const alerts = { checkAfterChange: jest.fn() };
+
   beforeEach(() => {
     jest.resetAllMocks();
 
+    alerts.checkAfterChange.mockResolvedValue(undefined);
     service = new ExpensesService(
       prisma as unknown as PrismaService,
+      alerts as unknown as BudgetAlertsService,
     );
   });
 
   it('creates an expense owned by the authenticated user', async () => {
+    const created = { date: new Date('2026-12-01'), amount: new Prisma.Decimal(25.5) };
+    prisma.expense.create.mockResolvedValue(created);
+
     await service.create('user-a', {
       amount: 25.5,
       category: ' Food ',
@@ -45,6 +54,7 @@ describe('ExpensesService', () => {
         receiptImageUrl: undefined,
       },
     });
+    expect(alerts.checkAfterChange).toHaveBeenCalledWith('user-a', created.date, created.amount);
   });
 
   it('lists only expenses belonging to the current user and month', async () => {
@@ -71,6 +81,10 @@ describe('ExpensesService', () => {
   });
 
   it('updates only the provided fields of an owned expense', async () => {
+    const date = new Date('2026-12-01');
+    prisma.expense.findFirst.mockResolvedValue({ amount: new Prisma.Decimal(20), date });
+    prisma.expense.update.mockResolvedValue({ amount: new Prisma.Decimal(50), date });
+
     await service.update('user-a', 'expense-1', {
       amount: 50,
     });
@@ -84,6 +98,8 @@ describe('ExpensesService', () => {
         amount: new Prisma.Decimal(50),
       },
     });
+    // Only the +30 growth counts towards the ceiling.
+    expect(alerts.checkAfterChange).toHaveBeenCalledWith('user-a', date, new Prisma.Decimal(30));
   });
 
   it('rejects empty updates', async () => {

@@ -12,6 +12,9 @@ export class UserResponseDto {
   @ApiProperty({ enum: UserRole, example: UserRole.student })
   role!: UserRole;
 
+  @ApiProperty({ nullable: true, example: 'Facultatea de Matematică și Informatică', type: String })
+  faculty!: string | null;
+
   @ApiProperty({ nullable: true, example: 2, type: Number })
   studyYear!: number | null;
 
@@ -30,6 +33,7 @@ export function toUserResponse(user: User): UserResponseDto {
     id: user.id,
     email: user.email,
     role: user.role,
+    faculty: user.faculty,
     studyYear: user.studyYear,
     specialization: user.specialization,
     emailVerified: user.emailVerifiedAt !== null,

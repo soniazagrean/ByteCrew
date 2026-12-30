@@ -7,6 +7,9 @@ export class ReelResponseDto {
   @ApiProperty()
   authorId!: string;
 
+  @ApiProperty({ nullable: true, type: String, description: 'Public handle of the author (email before the @)', example: 'ana.pop' })
+  authorName!: string | null;
+
   @ApiProperty({ nullable: true, type: String })
   caption!: string | null;
 
@@ -34,6 +37,12 @@ export class ReelResponseDto {
   @ApiProperty({ example: 3 })
   commentCount!: number;
 
+  @ApiProperty({ example: 12 })
+  likeCount!: number;
+
+  @ApiProperty({ description: 'Whether the logged-in student liked this reel' })
+  likedByMe!: boolean;
+
   @ApiProperty()
   createdAt!: Date;
 }
@@ -44,4 +53,12 @@ export class PaginatedReelsDto {
 
   @ApiProperty({ nullable: true, type: String })
   nextCursor!: string | null;
+}
+
+export class ReelLikeResponseDto {
+  @ApiProperty({ example: 12 })
+  likeCount!: number;
+
+  @ApiProperty()
+  likedByMe!: boolean;
 }

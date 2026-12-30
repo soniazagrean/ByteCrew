@@ -12,7 +12,7 @@ import { ValidatedVideoFile } from './upload/reel-upload.constants';
 
 const AUTHOR = 'a1a1a1a1-0000-4000-8000-000000000001';
 
-function reel(overrides: Partial<Reel> = {}): Reel & { _count: { comments: number } } {
+function reel(overrides: Partial<Reel> = {}): Reel & { _count: { comments: number; likes: number }; likes: { userId: string }[] } {
   return {
     id: 'r0000000-0000-4000-8000-000000000001',
     authorId: AUTHOR,
@@ -28,13 +28,17 @@ function reel(overrides: Partial<Reel> = {}): Reel & { _count: { comments: numbe
     flaggedAt: null,
     createdAt: new Date('2026-11-30T10:00:00Z'),
     updatedAt: new Date('2026-11-30T10:00:00Z'),
-    _count: { comments: 3 },
+    _count: { comments: 3, likes: 2 },
+    likes: [],
     ...overrides,
   };
 }
 
 describe('ReelsService', () => {
-  const prisma = { reel: { create: jest.fn(), findMany: jest.fn(), findFirst: jest.fn() } };
+  const prisma = {
+    reel: { create: jest.fn(), findMany: jest.fn(), findFirst: jest.fn() },
+    user: { findMany: jest.fn().mockResolvedValue([{ id: AUTHOR, email: 'ana.pop@stud.ubbcluj.ro' }]) },
+  };
   const storage = {
     uploadVideo: jest.fn(),
     deleteVideo: jest.fn(),
@@ -88,7 +92,7 @@ describe('ReelsService', () => {
           sizeBytes: 1000,
           originalSizeBytes: 5000,
         },
-        include: { _count: { select: { comments: true } } },
+        include: { _count: { select: { comments: true, likes: true } }, likes: { where: { userId: AUTHOR }, select: { userId: true } } },
       });
       expect(result).toMatchObject({
         authorId: AUTHOR,
@@ -97,7 +101,10 @@ describe('ReelsService', () => {
         thumbnailUrl: 'https://cdn/video/reel-key.jpg',
         width: 720,
         height: 1280,
+        authorName: 'ana.pop',
         commentCount: 3,
+        likeCount: 2,
+        likedByMe: false,
       });
       expect(result).not.toHaveProperty('videoKey');
       expect(result).not.toHaveProperty('reportCount');
@@ -133,7 +140,7 @@ describe('ReelsService', () => {
         throw new Error('Must supply cloud_name');
       });
 
-      await expect(service.findOne('r1')).rejects.toBeInstanceOf(ServiceUnavailableException);
+      await expect(service.findOne('r1', AUTHOR)).rejects.toBeInstanceOf(ServiceUnavailableException);
     });
   });
 });
