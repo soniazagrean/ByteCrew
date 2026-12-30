@@ -9,6 +9,7 @@ import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { PrismaService } from '../database/prisma.service';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { AuthTokensService } from './auth-tokens.service';
 import { createFakePrisma, FakePrisma } from './testing/fake-prisma';
 import { TokensService } from './tokens.service';
 
@@ -50,6 +51,15 @@ describe('Auth (HTTP)', () => {
       providers: [
         AuthService,
         TokensService,
+        {
+          provide: AuthTokensService,
+          useValue: {
+            verifyEmail: jest.fn(),
+            requestPasswordReset: jest.fn(),
+            resetPassword: jest.fn(),
+            sendEmailVerification: jest.fn(),
+          },
+        },
         { provide: PrismaService, useValue: prisma },
         { provide: ConfigService, useValue: { getOrThrow: (key: string) => SECRETS[key] } },
       ],
