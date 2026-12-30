@@ -72,6 +72,9 @@
     "transform": {
       "^.+\\.(t|j)s$": "ts-jest"
     },
-    "testEnvironment": "node"
+    "testEnvironment": "node",
+    "moduleNameMapper": {
+      "^web-push$": "<rootDir>/../test/__mocks__/web-push.ts"
+    }
   }
 }
