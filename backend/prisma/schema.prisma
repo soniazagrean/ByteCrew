@@ -84,6 +84,8 @@ model User {
   notificationPreference NotificationPreference?
   settings               UserSettings?
   announcementBookmarks  AnnouncementBookmark[]
+  pushSubscriptions      PushSubscription[]
+
 }
 
 /// One row per issued refresh token, so logout and rotation can revoke it.
@@ -461,12 +463,15 @@ model NotificationPreference {
   announcementsEnabled Boolean  @default(true) @map("announcements_enabled")
   reelsEnabled         Boolean  @default(true) @map("reels_enabled")
   budgetEnabled        Boolean  @default(true) @map("budget_enabled")
+  emailEnabled         Boolean  @default(true) @map("email_enabled")
+  pushEnabled          Boolean  @default(true) @map("push_enabled")
   updatedAt            DateTime @updatedAt @map("updated_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("notification_preferences")
 }
+
 
 enum DiscountCategory {
   FOOD
@@ -565,6 +570,20 @@ model EventRsvp {
   @@index([userId])
   @@index([eventId, status])
   @@map("event_rsvps")
+}
+
+model PushSubscription {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("push_subscriptions")
 }
 
 model PendingVideoDeletion {
