@@ -47,6 +47,23 @@ describe('RBAC Route Guards (HTTP)', () => {
     })
       .overrideProvider(PrismaService)
       .useValue({
+        user: {
+          findUnique: jest.fn(({ where }: { where: { id: string } }) => {
+            if (where.id === 'student-uuid-1' || where.id === 'admin-uuid-1') {
+              const role = where.id === 'admin-uuid-1'
+                ? UserRole.admin
+                : UserRole.student;
+
+              return Promise.resolve({
+                id: where.id,
+                email: `${role}@stud.ubbcluj.ro`,
+                role,
+                bannedAt: null,
+              });
+            }
+            return Promise.resolve(null);
+          }),
+        },
         refreshToken: {
           create: jest.fn().mockResolvedValue({}),
         },
@@ -78,6 +95,32 @@ describe('RBAC Route Guards (HTTP)', () => {
   it('401: blocks unauthenticated requests to guarded routes', async () => {
     await request(app.getHttpServer()).get('/admin/access-check').expect(401);
     await request(app.getHttpServer()).get('/test-rbac/student-or-admin').expect(401);
+  });
+
+  it('401: rejects a valid token belonging to a deleted account', async () => {
+    const tokens = await tokensService.issueTokens({
+      id: 'deleted-user',
+      email: 'deleted@stud.ubbcluj.ro',
+      role: UserRole.student,
+    });
+
+    await request(app.getHttpServer())
+      .get('/test-rbac/student-or-admin')
+      .set('Authorization', `Bearer ${tokens.accessToken}`)
+      .expect(401);
+  });
+
+  it('403: uses the current database role instead of stale token claims', async () => {
+    const tokens = await tokensService.issueTokens({
+      id: 'student-uuid-1',
+      email: 'student@stud.ubbcluj.ro',
+      role: UserRole.admin,
+    });
+
+    await request(app.getHttpServer())
+      .get('/test-rbac/admin-only')
+      .set('Authorization', `Bearer ${tokens.accessToken}`)
+      .expect(403);
   });
 
   it('403: blocks a student from accessing admin-only routes', async () => {

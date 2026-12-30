@@ -64,7 +64,21 @@ export class TokensService {
     if (payload.type !== 'access') {
       throw new UnauthorizedException('Invalid or expired access token.');
     }
-    return { id: payload.sub, email: payload.email, role: payload.role };
+    const user = await this.prisma.user.findUnique({
+      where: { id: payload.sub },
+      select: {
+        id: true,
+        email: true,
+        role: true,
+        bannedAt: true,
+      },
+    });
+
+    if (!user || user.bannedAt) {
+      throw new UnauthorizedException('Invalid or expired access token.');
+    }
+
+    return { id: user.id, email: user.email, role: user.role };
   }
 
   /**
