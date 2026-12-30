@@ -26,4 +26,15 @@ export class UpdateNotificationPreferencesDto {
     @IsOptional()
     @IsBoolean()
     budgetEnabled?: boolean;
+
+    @ApiPropertyOptional()
+    @IsOptional()
+    @IsBoolean()
+    emailEnabled?: boolean;
+
+    @ApiPropertyOptional()
+    @IsOptional()
+    @IsBoolean()
+    pushEnabled?: boolean;
+
 }

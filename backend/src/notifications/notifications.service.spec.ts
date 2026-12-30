@@ -4,6 +4,11 @@ import { PrismaService } from '../database/prisma.service';
 import { NotificationTriggersService } from './notification-triggers.service';
 import { NotificationsService } from './notifications.service';
 
+jest.mock('web-push', () => ({
+  setVapidDetails: jest.fn(),
+  sendNotification: jest.fn(),
+}));
+
 describe('NotificationsService & NotificationTriggersService', () => {
   const mockPrisma = {
     notification: {

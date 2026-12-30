@@ -4,6 +4,7 @@
     "module": "commonjs",
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true,
+     "skipLibCheck": true,
     "strict": true,
     "outDir": "./dist",
     "baseUrl": "./",
