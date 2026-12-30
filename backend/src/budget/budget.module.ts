@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { AuthModule } from '../auth/auth.module';
 import { OcrService } from '../integrations/ocr/ocr.service';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { AnalyticsService } from './analytics.service';
@@ -11,7 +10,7 @@ import { BudgetExportService } from './export.service';
 import { ReceiptOcrService } from './receipt-ocr.service';
 
 @Module({
-  imports: [AuthModule, NotificationsModule],
+  imports: [NotificationsModule],
   controllers: [BudgetController],
   providers: [
     BudgetService,
