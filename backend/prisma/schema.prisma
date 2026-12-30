@@ -586,3 +586,8 @@ model PushSubscription {
   @@map("push_subscriptions")
 }
 
+model PendingVideoDeletion {
+  videoKey      String    @id
+  createdAt     DateTime  @default(now())
+  lastAttemptAt DateTime?
+}

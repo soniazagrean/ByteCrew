@@ -76,19 +76,61 @@ function extractApiError(bodyText: string, fallback: string): string {
 }
 
 export const settingsApi = {
-    async deleteMyAccount(): Promise<void> {
+    isDemoSession(): boolean {
+        return getAccessToken()?.startsWith('demo-') === true;
+    },
+
+    async exportMyData(): Promise<void> {
+        const token = getAccessToken();
+
+        if (!token || token.startsWith('demo-')) {
+            throw new Error('Data export requires a server account.');
+        }
+
+        const response = await fetch(`${API_BASE_URL}/users/me/export`, {
+            headers: {
+                Authorization: `Bearer ${token}`,
+            },
+            cache: 'no-store',
+        });
+
+        if (!response.ok) {
+            throw new Error(
+                extractApiError(await response.text(), 'Data export failed.')
+            );
+        }
+
+        const blob = await response.blob();
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+
+        link.href = url;
+        link.download = 'bytecrew-data.json';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    },
+    async deleteMyAccount(password: string): Promise<void> {
         const stored = getStoredUser();
         const token = getAccessToken();
 
-        if (token && !token.startsWith('demo-')) {
+        if (!token) {
+            throw new Error('Authentication is required.');
+        }
+
+        if (!token.startsWith('demo-')) {
             const response = await fetch(`${API_BASE_URL}/users/me`, {
                 method: 'DELETE',
                 headers: {
                     Authorization: `Bearer ${token}`,
+                    'Content-Type': 'application/json',
                 },
+                body: JSON.stringify({ password }),
             });
 
-            if (!response.ok && response.status !== 404) {
+            if (!response.ok) {
                 const text = await response.text();
                 throw new Error(
                     extractApiError(text, 'Nu s-a putut șterge contul. Încearcă din nou.')
@@ -115,6 +157,9 @@ export const settingsApi = {
         // Ștergem preferințele academice locale
         try {
             localStorage.removeItem('bytecrew_academic_preferences');
+            localStorage.removeItem(APP_SETTINGS_STORAGE_KEY);
+            applySettingsToDom(DEFAULT_APP_SETTINGS);
+            window.dispatchEvent(new Event(APP_SETTINGS_EVENT));
             window.dispatchEvent(new Event('bytecrew-academic-preferences-changed'));
         } catch {
             // Ignoră erorile de storage
