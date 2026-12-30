@@ -8,6 +8,8 @@
     "strict": true,
     "outDir": "./dist",
     "baseUrl": "./",
-    "paths": { "@/*": ["src/*"] }
+    "paths": { "@/*": ["src/*"] },
+    "skipLibCheck": true
+
   }
 }
