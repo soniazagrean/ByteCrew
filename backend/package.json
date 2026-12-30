@@ -12,6 +12,7 @@
     "test:e2e": "cross-env NODE_OPTIONS=--experimental-vm-modules jest --config ./test/jest-e2e.json",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
+    "seed:demo": "node prisma/seed.cjs",
     "scrape:announcements": "node dist/announcements/scraper/run-scraper.js"
   },
   "dependencies": {
