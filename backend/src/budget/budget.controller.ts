@@ -1,38 +1,51 @@
 import {
-  Controller,
-  Get,
-  Post,
-  Patch,
-  Put,
-  Delete,
+  BadRequestException,
   Body,
-  Param,
-  Query,
-  UseGuards,
-  UsePipes,
-  ValidationPipe,
+  Controller,
+  Delete,
+  Get,
   HttpCode,
   HttpStatus,
+  Param,
   ParseUUIDPipe,
+  Patch,
+  Post,
+  Put,
+  Query,
   Res,
   StreamableFile,
+  UploadedFile,
+  UseGuards,
+  UseInterceptors,
+  UsePipes,
+  ValidationPipe,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import {
-  CurrentUser,
   AuthUser,
+  CurrentUser,
 } from '../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
-import { BudgetService } from './budget.service';
-import { ExpensesService } from './expenses.service';
-import { CreateExpenseDto } from './dto/create-expense.dto';
-import { UpdateExpenseDto } from './dto/update-expense.dto';
-import { SetBudgetCeilingDto } from './dto/set-budget-ceiling.dto';
-import { BudgetPeriodDto } from './dto/budget-period.dto';
-import { BudgetExportService } from './export.service';
-import { BudgetYearDto } from './dto/budget-year.dto';
 import { AnalyticsService } from './analytics.service';
+import { BudgetService } from './budget.service';
+import { BudgetPeriodDto } from './dto/budget-period.dto';
+import { BudgetYearDto } from './dto/budget-year.dto';
+import { CreateExpenseDto } from './dto/create-expense.dto';
+import { ReceiptOcrResponseDto } from './dto/receipt-ocr-response.dto';
+import { SetBudgetCeilingDto } from './dto/set-budget-ceiling.dto';
+import { UpdateExpenseDto } from './dto/update-expense.dto';
+import { ExpensesService } from './expenses.service';
+import { BudgetExportService } from './export.service';
+import { ReceiptOcrService } from './receipt-ocr.service';
+
+const ALLOWED_RECEIPT_MIMES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+]);
+const MAX_RECEIPT_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 
 @ApiTags('Budget')
 @ApiBearerAuth()
@@ -49,6 +62,7 @@ export class BudgetController {
   constructor(
     private readonly budgetService: BudgetService,
     private readonly expensesService: ExpensesService,
+    private readonly receiptOcrService: ReceiptOcrService,
     private readonly exportService: BudgetExportService,
     private readonly analyticsService: AnalyticsService,
   ) {}
@@ -59,6 +73,38 @@ export class BudgetController {
     @Body() dto: CreateExpenseDto,
   ) {
     return this.expensesService.create(user.id, dto);
+  }
+
+  @Post('expenses/scan-receipt')
+  @HttpCode(HttpStatus.OK)
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        file: { type: 'string', format: 'binary' },
+      },
+      required: ['file'],
+    },
+  })
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: MAX_RECEIPT_SIZE_BYTES },
+    }),
+  )
+  scanReceipt(
+    @UploadedFile() file: Express.Multer.File,
+  ): Promise<ReceiptOcrResponseDto> {
+    if (!file) {
+      throw new BadRequestException('Receipt image file is required.');
+    }
+    if (!ALLOWED_RECEIPT_MIMES.has(file.mimetype)) {
+      throw new BadRequestException(
+        'Only JPEG, PNG, and WebP receipt images are supported.',
+      );
+    }
+
+    return this.receiptOcrService.scanReceipt(file.buffer);
   }
 
   @Get('expenses')
