@@ -22,6 +22,20 @@ describe('Document Favorites, Ratings & Reports (HTTP)', () => {
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const mockPrisma: Record<string, any> = {
+    user: {
+      findUnique: jest.fn(({ where }: { where: { id: string } }) =>
+        Promise.resolve(
+          where.id === '22222222-2222-2222-2222-222222222222'
+            ? {
+                id: where.id,
+                email: 'student@stud.ubbcluj.ro',
+                role: UserRole.student,
+                bannedAt: null,
+              }
+            : null,
+        ),
+      ),
+    },
     refreshToken: {
       create: jest.fn().mockResolvedValue({}),
     },

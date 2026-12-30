@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth';
-import { AppLanguage, AppTheme } from '../api/settings.api';
+import { AppLanguage, AppTheme, settingsApi } from '../api/settings.api';
 import { useSettings } from '../hooks/useSettings';
 
 const COPY = {
@@ -21,6 +21,12 @@ const COPY = {
     privacyTitle: 'Politica de Confidențialitate',
     privacyDesc: 'Află cum colectăm, folosim și protejăm datele tale.',
     privacyBtn: 'Citește politica',
+    exportTitle: 'Exportul datelor personale',
+    exportDesc: 'Descarcă datele tale salvate pe server în format JSON.',
+    exportBtn: 'Descarcă datele',
+    exporting: 'Se descarcă...',
+    passwordLabel: 'Parola actuală',
+    exportError: 'Nu s-au putut exporta datele.',
     dangerTitle: 'Ștergere cont',
     dangerDesc:
         'Această acțiune este permanentă și va elimina contul tău împreună cu datele personale și preferințele salvate.',
@@ -51,6 +57,12 @@ const COPY = {
     privacyTitle: 'Privacy Policy',
     privacyDesc: 'Learn how we collect, use, and protect your data.',
     privacyBtn: 'Read policy',
+    exportTitle: 'Personal data export',
+    exportDesc: 'Download your personal data stored on the server as JSON.',
+    exportBtn: 'Download data',
+    exporting: 'Downloading...',
+    passwordLabel: 'Current password',
+    exportError: 'Data export failed.',
     dangerTitle: 'Delete my account',
     dangerDesc:
         'This action is permanent and will remove your account along with your personal data and saved preferences.',
@@ -85,6 +97,10 @@ export function SettingsPage() {
 
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [confirmText, setConfirmText] = useState('');
+  const [password, setPassword] = useState('');
+  const [isExporting, setIsExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const isDemo = settingsApi.isDemoSession();
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
 
   const flashSaved = () => {
@@ -102,10 +118,25 @@ export function SettingsPage() {
     flashSaved();
   };
 
-  const handleConfirmDelete = async () => {
-    if (confirmText.trim().toUpperCase() !== 'DELETE') return;
+  const handleExport = async () => {
+    setIsExporting(true);
+    setExportError(null);
+
     try {
-      await deleteAccount();
+      await settingsApi.exportMyData();
+    } catch (error) {
+      setExportError(
+        error instanceof Error ? error.message : t.exportError
+      );
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (confirmText.trim().toUpperCase() !== 'DELETE' || (!isDemo && !password)) return;
+    try {
+      await deleteAccount(password);
       setIsDeleteModalOpen(false);
       navigate('/login', { replace: true });
     } catch {
@@ -201,6 +232,30 @@ export function SettingsPage() {
             </div>
           </section>
 
+          {isAuthenticated && !isDemo && (
+              <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+                <h2 className="text-sm font-bold text-slate-900">
+                  {t.exportTitle}
+                </h2>
+                <p className="mt-1 text-xs text-slate-500">
+                  {t.exportDesc}
+                </p>
+                <button
+                    type="button"
+                    disabled={isExporting}
+                    onClick={() => void handleExport()}
+                    className="mt-4 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                >
+                  {isExporting ? t.exporting : t.exportBtn}
+                </button>
+                {exportError && (
+                    <p role="alert" className="mt-2 text-xs text-red-600">
+                      {exportError}
+                    </p>
+                )}
+              </section>
+          )}
+
           {/* Privacy Policy */}
           <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
             <div>
@@ -227,6 +282,7 @@ export function SettingsPage() {
                       type="button"
                       onClick={() => {
                         setConfirmText('');
+                        setPassword('');
                         clearDeleteError();
                         setIsDeleteModalOpen(true);
                       }}
@@ -271,6 +327,20 @@ export function SettingsPage() {
                     className="mt-4 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-500/20"
                 />
 
+                {!isDemo && (
+                    <label className="mt-4 block text-xs font-medium text-slate-700">
+                      {t.passwordLabel}
+                      <input
+                          type="password"
+                          autoComplete="current-password"
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          disabled={isDeleting}
+                          className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900"
+                      />
+                    </label>
+                )}
+
                 {deleteError && (
                     <p className="mt-2 text-xs font-medium text-red-600">{deleteError}</p>
                 )}
@@ -287,7 +357,7 @@ export function SettingsPage() {
                   <button
                       type="button"
                       onClick={() => void handleConfirmDelete()}
-                      disabled={confirmText.trim().toUpperCase() !== 'DELETE' || isDeleting}
+                      disabled={confirmText.trim().toUpperCase() !== 'DELETE' || (!isDemo && !password) || isDeleting}
                       className="rounded-xl bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {isDeleting ? t.deleting : t.confirmDeleteBtn}

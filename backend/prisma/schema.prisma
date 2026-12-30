@@ -566,3 +566,9 @@ model EventRsvp {
   @@index([eventId, status])
   @@map("event_rsvps")
 }
+
+model PendingVideoDeletion {
+  videoKey      String    @id
+  createdAt     DateTime  @default(now())
+  lastAttemptAt DateTime?
+}

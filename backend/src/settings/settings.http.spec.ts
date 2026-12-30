@@ -21,6 +21,20 @@ describe('Settings (HTTP)', () => {
     process.env.JWT_REFRESH_SECRET = 'test_refresh_secret_at_least_32_chars_long';
 
     const mockPrisma = {
+      user: {
+        findUnique: jest.fn(({ where }: { where: { id: string } }) =>
+          Promise.resolve(
+            /^settings-user-[123]$/.test(where.id)
+              ? {
+                  id: where.id,
+                  email: `${where.id}@stud.ubbcluj.ro`,
+                  role: UserRole.student,
+                  bannedAt: null,
+                }
+              : null,
+          ),
+        ),
+      },
       refreshToken: {
         create: jest.fn().mockResolvedValue({}),
       },
