@@ -19,6 +19,10 @@ export const AUDIT_ACTION_LABELS: Record<string, { label: string; tone: string }
   role_changed: { label: 'Rol schimbat', tone: 'bg-indigo-50 text-indigo-700' },
   report_dismissed: { label: 'Raportare respinsă', tone: 'bg-slate-100 text-slate-700' },
   content_removed: { label: 'Conținut eliminat', tone: 'bg-rose-50 text-rose-700' },
+  reel_hidden: { label: 'Reel ascuns', tone: 'bg-amber-50 text-amber-700' },
+  reel_removed: { label: 'Reel eliminat', tone: 'bg-rose-50 text-rose-700' },
+  reel_restored: { label: 'Reel restabilit', tone: 'bg-emerald-50 text-emerald-700' },
+  user_warned: { label: 'Autor avertizat', tone: 'bg-amber-50 text-amber-700' },
 };
 
 export function formatDateTime(iso: string): string {

@@ -10,7 +10,11 @@ function describeDetails(entry: AuditLogEntry): string {
   const parts: string[] = [];
   if (typeof details.role === 'string') parts.push(`rol nou: ${details.role}`);
   if (typeof details.reason === 'string') parts.push(`motiv: ${REPORT_REASON_LABELS[details.reason] ?? details.reason}`);
-  if (typeof details.message === 'string') parts.push(`„${details.message}”`);
+  if (typeof details.caption === 'string') parts.push(`„${details.caption}”`);
+  if (typeof details.resolvedReports === 'number' && details.resolvedReports > 0) {
+    parts.push(`${details.resolvedReports} raportări închise`);
+  }
+  if (typeof details.message === 'string') parts.push(`mesaj: „${details.message}”`);
   return parts.join(' · ');
 }
 
