@@ -5,6 +5,7 @@ import { TokensService } from '../auth/tokens.service';
 import { PrismaService } from '../database/prisma.service';
 import { AdminController } from './admin.controller';
 import { AdminService } from './admin.service';
+import { AuditLogService } from './audit-log.service';
 
 describe('Admin endpoints', () => {
   let app: INestApplication;
@@ -15,6 +16,7 @@ describe('Admin endpoints', () => {
     reelReport: { findMany: jest.fn().mockResolvedValue([]), findUnique: jest.fn(), update: jest.fn() },
     document: { update: jest.fn() },
     reel: { update: jest.fn() },
+    adminAuditLog: { create: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },
   };
   const tokens = {
     verifyAccessToken: async (t: string) => ({ id: t, email: 'x@y.z', role: t === 'admin1' ? 'admin' : 'student' }),
@@ -26,6 +28,7 @@ describe('Admin endpoints', () => {
       controllers: [AdminController],
       providers: [
         AdminService,
+        AuditLogService,
         { provide: PrismaService, useValue: prisma },
         { provide: TokensService, useValue: tokens },
       ],
@@ -43,9 +46,12 @@ describe('Admin endpoints', () => {
 
   it('bans a user and revokes refresh tokens', async () => {
     prisma.user.findUnique.mockResolvedValue({ id: 'u2' });
-    prisma.user.update.mockResolvedValue({ id: 'u2' });
+    prisma.user.update.mockResolvedValue({ id: 'u2', email: 'ion.pop@stud.ubbcluj.ro' });
     await request(app.getHttpServer()).patch('/admin/users/u2/ban').set(as('admin1')).send({ banned: true }).expect(200);
     expect(prisma.refreshToken.updateMany).toHaveBeenCalled();
+    expect(prisma.adminAuditLog.create).toHaveBeenCalledWith({
+      data: { adminId: 'admin1', action: 'user_banned', targetType: 'user', targetId: 'u2', details: { email: 'ion.pop@stud.ubbcluj.ro' } },
+    });
   });
 
   it('refuses self-ban, self-role-change and invalid input', async () => {
@@ -66,5 +72,12 @@ describe('Admin endpoints', () => {
     await request(app.getHttpServer()).patch('/admin/reports/reel/r1').set(as('admin1')).send({ removeContent: true }).expect(200);
     expect(prisma.reel.update).toHaveBeenCalledWith({ where: { id: 'reel1' }, data: { status: 'removed' } });
     await request(app.getHttpServer()).patch('/admin/reports/video/r1').set(as('admin1')).send({}).expect(400);
+  });
+
+  it('lists the audit log for admins only', async () => {
+    prisma.adminAuditLog.findMany.mockResolvedValue([{ id: 'l1', action: 'user_banned', admin: { email: 'a@b.c' } }]);
+    const res = await request(app.getHttpServer()).get('/admin/audit-log').set(as('admin1')).expect(200);
+    expect(res.body).toEqual([{ id: 'l1', action: 'user_banned', adminEmail: 'a@b.c' }]);
+    await request(app.getHttpServer()).get('/admin/audit-log').set(as('stud')).expect(403);
   });
 });

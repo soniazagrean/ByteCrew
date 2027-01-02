@@ -7,6 +7,7 @@ import { Roles } from '../common/decorators/roles.decorator';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { AdminService } from './admin.service';
+import { AuditLogService } from './audit-log.service';
 
 class BanDto {
   @IsBoolean()
@@ -30,7 +31,10 @@ class ReviewReportDto {
 @Roles(UserRole.admin)
 @Controller('admin')
 export class AdminController {
-  constructor(private readonly admin: AdminService) {}
+  constructor(
+    private readonly admin: AdminService,
+    private readonly audit: AuditLogService,
+  ) {}
 
   @Get('access-check')
   @ApiOperation({ summary: 'Verify admin role access' })
@@ -65,10 +69,17 @@ export class AdminController {
   @Patch('reports/:type/:id')
   @ApiOperation({ summary: 'Resolve a report, optionally removing the reported content' })
   reviewReport(
+    @CurrentUser() user: AuthUser,
     @Param('type', new ParseEnumPipe(['document', 'reel'])) type: 'document' | 'reel',
     @Param('id') id: string,
     @Body() dto: ReviewReportDto,
   ) {
-    return this.admin.reviewReport(type, id, dto.removeContent ?? false);
+    return this.admin.reviewReport(user.id, type, id, dto.removeContent ?? false);
+  }
+
+  @Get('audit-log')
+  @ApiOperation({ summary: 'List recent admin actions, newest first' })
+  listAuditLog() {
+    return this.audit.list();
   }
 }
